@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小日子筆記 — 清新雲端筆記空間</title>
+
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FDFCF9',
+              100: '#F9F6F0',
+              200: '#F1ECE1',
+            },
+            mint: {
+              50: '#F2FAF6',
+              100: '#E2F4EB',
+              200: '#C3E8D6',
+              300: '#98D5B8',
+              400: '#64BD96',
+              500: '#3FA378',
+              600: '#2E835F',
+              700: '#26694D',
+            },
+            leaf: {
+              400: '#84B067',
+              500: '#68964B',
+              600: '#52783A',
+            }
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(63, 163, 120, 0.08)',
+            'card': '0 2px 12px rgba(0, 0, 0, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* 自訂捲軸與編輯器細節 */
+    body {
+      background-color: #FDFCF9;
+      color: #2D3A34;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D5E5DC;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A7CEBA;
+    }
+
+    /* 富文本編輯器樣式 */
+    #note-editor {
+      min-height: calc(100vh - 280px);
+      outline: none;
+      line-height: 1.8;
+      word-break: break-word;
+    }
+    #note-editor:empty:before {
+      content: attr(data-placeholder);
+      color: #9EB0A6;
+      pointer-events: none;
+      display: block;
+    }
+    #note-editor h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #1F332A;
+      margin-top: 1rem;
+      margin-bottom: 0.5rem;
+      line-height: 1.3;
+    }
+    #note-editor h2 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: #2A4539;
+      margin-top: 0.85rem;
+      margin-bottom: 0.4rem;
+      line-height: 1.4;
+    }
+    #note-editor ul {
+      list-style-type: disc;
+      padding-left: 1.5rem;
+      margin: 0.5rem 0;
+    }
+    #note-editor ol {
+      list-style-type: decimal;
+      padding-left: 1.5rem;
+      margin: 0.5rem 0;
+    }
+    #note-editor blockquote {
+      border-left: 4px solid #64BD96;
+      background-color: #F2FAF6;
+      padding: 0.5rem 1rem;
+      border-radius: 0 0.75rem 0.75rem 0;
+      margin: 0.75rem 0;
+      color: #3E5449;
+    }
+    #note-editor a {
+      color: #2E835F;
+      text-decoration: underline;
+      font-weight: 500;
+    }
+    #note-editor img {
+      max-width: 100%;
+      border-radius: 0.85rem;
+      margin: 0.75rem 0;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+      border: 1px solid #E2F4EB;
+    }
+
+    /* 待辦核取方塊區塊 */
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin: 0.35rem 0;
+    }
+    .todo-item input[type="checkbox"] {
+      margin-top: 0.42rem;
+      accent-color: #3FA378;
+      width: 1rem;
+      height: 1rem;
+      cursor: pointer;
+    }
+    .todo-item.checked .todo-text {
+      text-decoration: line-through;
+      color: #8DA196;
+    }
+
+    /* 尋找與取代高亮標記 */
+    mark.find-highlight {
+      background-color: #FEF08A;
+      color: #1F2937;
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    mark.find-highlight.active {
+      background-color: #FB923C;
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    /* 檔案附件卡片 */
+    .drive-attachment-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      background-color: #F2FAF6;
+      border: 1px solid #C3E8D6;
+      padding: 0.5rem 0.85rem;
+      border-radius: 0.75rem;
+      margin: 0.4rem 0;
+      text-decoration: none !important;
+      color: #26694D !important;
+      transition: all 0.2s ease;
+    }
+    .drive-attachment-card:hover {
+      background-color: #E2F4EB;
+      transform: translateY(-1px);
+    }
+
+    /* 工具列按鈕啟用狀態 */
+    .toolbar-btn.active {
+      background-color: #E2F4EB;
+      color: #26694D;
+    }
+
+    /* 登入畫面背景柔和光暈動畫 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 5s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden select-none sm:select-auto">
+
+  <!-- =========================================================
+       登入驗證閘門畫面 (未登入 Google 帳號前顯示)
+       ========================================================= -->
+  <section id="login-gate" class="fixed inset-0 z-50 bg-gradient-to-br from-cream-50 via-mint-50 to-cream-100 flex items-center justify-center p-4 overflow-y-auto">
+    <!-- 裝飾性背景圓圈 -->
+    <div class="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-mint-200/30 blur-3xl"></div>
+    <div class="pointer-events-none fixed -bottom-24 -right-24 w-96 h-96 rounded-full bg-leaf-400/20 blur-3xl"></div>
+
+    <div class="relative w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-soft border border-mint-100 p-7 sm:p-9 text-center">
+      <!-- 品牌圖示 -->
+      <div class="w-16 h-16 mx-auto mb-5 rounded-3xl bg-gradient-to-br from-mint-400 to-leaf-500 flex items-center justify-center text-white shadow-soft animate-float-slow">
+        <i data-lucide="sprout" class="w-8 h-8"></i>
+      </div>
+
+      <span class="inline-block text-[11px] font-semibold px-3 py-1 rounded-full bg-mint-100 text-mint-700 mb-2">
+        Fresh Cloud Notepad
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight mb-2">
+        小日子筆記
+      </h1>
+      <p class="text-sm text-gray-500 leading-relaxed mb-7">
+        把日常靈感、待辦與美好瞬間溫柔收進雲端。<br />
+        請先登入 Google 帳號以同步您的專屬筆記與 Drive 附件。
+      </p>
+
+      <!-- Google 登入按鈕 -->
+      <button id="google-login-btn" class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-mint-50/70 text-gray-700 font-semibold text-sm border-2 border-mint-200 hover:border-mint-400 shadow-card flex items-center justify-center gap-3 transition active:scale-[0.99]">
+        <!-- Google SVG Logo -->
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span id="google-login-btn-text">使用 Google 帳號登入</span>
+      </button>
+
+      <!-- 登入狀態 / 錯誤訊息提示 -->
+      <div id="login-status-box" class="mt-4 text-xs text-gray-500 flex items-center justify-center gap-1.5">
+        <span id="firebase-config-indicator" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="firebase-config-status-text">正在檢查 Firebase 連線設定...</span>
+      </div>
+
+      <!-- 特色功能小標籤 -->
+      <div class="grid grid-cols-3 gap-2 mt-7 pt-6 border-t border-cream-200 text-[11px] text-gray-500">
+        <div class="p-2 rounded-xl bg-cream-50">
+          <i data-lucide="database" class="w-4 h-4 text-mint-600 mx-auto mb-1"></i>
+          即時資料庫同步
+        </div>
+        <div class="p-2 rounded-xl bg-cream-50">
+          <i data-lucide="hard-drive" class="w-4 h-4 text-mint-600 mx-auto mb-1"></i>
+          Drive 雲端附件
+        </div>
+        <div class="p-2 rounded-xl bg-cream-50">
+          <i data-lucide="shield-check" class="w-4 h-4 text-mint-600 mx-auto mb-1"></i>
+          個人帳號隔離
+        </div>
+      </div>
+
+      <!-- Firebase 連線設定按鈕 -->
+      <div class="mt-5">
+        <button id="open-firebase-setup-btn" class="inline-flex items-center gap-1.5 text-xs font-medium text-mint-700 hover:text-mint-800 px-3 py-1.5 rounded-full bg-mint-50 hover:bg-mint-100 transition">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+          <span>Firebase 連線設定</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       主應用程式外殼 (登入成功後顯示)
+       ========================================================= -->
+  <div id="app-shell" class="hidden h-screen flex flex-col overflow-hidden">
+
+    <!-- 頂部導覽列 -->
+    <header class="h-14 bg-white/90 backdrop-blur-md border-b border-mint-100 px-3 sm:px-5 flex items-center justify-between z-30 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <!-- 手機版側邊欄開關 -->
+        <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-xl text-mint-700 hover:bg-mint-50 transition" title="開啟群組與筆記列表">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Logo 與品牌名稱 -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-mint-400 to-leaf-500 flex items-center justify-center text-white shadow-soft">
+            <i data-lucide="sprout" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-gray-800 flex items-center gap-1.5">
+              小日子筆記
+              <span class="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-mint-100 text-mint-700">Realtime DB</span>
+            </h1>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側狀態與使用者帳號功能區 -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <!-- 自動儲存狀態指示器 -->
+        <div id="save-status" class="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full bg-cream-100 text-gray-600 transition-all">
+          <span id="save-dot" class="w-2 h-2 rounded-full bg-mint-500"></span>
+          <span id="save-text" class="hidden sm:inline">已同步至 Firebase</span>
+        </div>
+
+        <!-- Google Drive 授權狀態 -->
+        <button id="drive-status-btn" class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full border border-mint-200 bg-mint-50/70 hover:bg-mint-100 text-mint-700 transition" title="Google Drive Notepad 目錄連線狀態 (點擊可重新授權)">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Drive</span>
+          <span id="drive-badge" class="w-2 h-2 rounded-full bg-gray-300"></span>
+        </button>
+
+        <!-- 使用者頭像與資訊 -->
+        <div class="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full bg-cream-100 border border-mint-100">
+          <img id="user-avatar" src="" alt="User" class="w-6 h-6 rounded-full object-cover bg-mint-200 hidden" />
+          <div id="user-avatar-fallback" class="w-6 h-6 rounded-full bg-mint-500 text-white text-xs font-bold flex items-center justify-center">U</div>
+          <span id="user-display-name" class="hidden md:inline text-xs font-medium text-gray-700 max-w-[110px] truncate">使用者</span>
+          <button id="logout-btn" class="px-2 py-1 rounded-full text-[11px] font-medium text-gray-500 hover:text-red-600 hover:bg-white transition flex items-center gap-1" title="登出 Google 帳號">
+            <i data-lucide="log-out" class="w-3 h-3"></i>
+            <span class="hidden xs:inline sm:inline">登出</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主工作區容器 -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+      <!-- 手機版側邊欄遮罩 -->
+      <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-black/25 backdrop-blur-xs z-30 lg:hidden"></div>
+
+      <!-- 左側側邊欄：群組分類 + 筆記列表 -->
+      <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 sm:w-[340px] bg-cream-100/95 lg:bg-cream-100 border-r border-mint-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out shrink-0">
+        
+        <!-- 群組分頁區塊 -->
+        <div class="p-3.5 border-b border-mint-100/80 bg-white/60">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold text-gray-500 tracking-wider uppercase flex items-center gap-1.5">
+              <i data-lucide="folder-kanban" class="w-3.5 h-3.5 text-mint-600"></i>
+              筆記群組分頁
+            </span>
+            <button id="add-group-btn" class="text-xs font-medium text-mint-700 hover:text-mint-800 bg-mint-50 hover:bg-mint-100 px-2.5 py-1 rounded-full flex items-center gap-1 transition" title="新增群組">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+              <span>新增群組</span>
+            </button>
+          </div>
+
+          <!-- 群組標籤列表 -->
+          <div id="groups-list" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+            <!-- 動態渲染群組分頁按鈕 -->
+          </div>
+        </div>
+
+        <!-- 筆記列表標頭與搜尋列 -->
+        <div class="p-3.5 border-b border-mint-100/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <h2 id="current-group-name" class="text-sm font-bold text-gray-800 truncate">全部筆記</h2>
+              <span id="notes-count-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mint-100 text-mint-700 shrink-0">0</span>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <!-- 群組管理操作 (僅在選取特定群組時顯示) -->
+              <div id="group-actions" class="hidden items-center gap-0.5 mr-1">
+                <button id="rename-group-btn" class="p-1.5 rounded-lg text-gray-500 hover:text-mint-700 hover:bg-mint-50 transition" title="重新命名群組">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="delete-group-btn" class="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 transition" title="刪除此群組">
+                  <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <button id="new-note-btn" class="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-mint-500 hover:bg-mint-600 text-white shadow-xs transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>新增筆記</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 搜尋框 -->
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="search-notes-input" type="text" placeholder="搜尋筆記標題或內容..." class="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-mint-200/80 rounded-xl focus:outline-none focus:border-mint-500 transition" />
+            <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 筆記清單捲動區 -->
+        <div id="notes-list" class="flex-1 overflow-y-auto p-3 space-y-2">
+          <!-- 動態渲染筆記卡片 -->
+        </div>
+
+        <!-- 側邊欄底部提示小卡 -->
+        <div class="p-3 border-t border-mint-100/80 bg-white/50">
+          <div class="p-2.5 rounded-xl bg-mint-50 border border-mint-200/70 text-[11px] text-mint-700 leading-relaxed">
+            <p class="font-semibold flex items-center gap-1 mb-0.5">
+              <i data-lucide="sparkles" class="w-3 h-3"></i> 小提示
+            </p>
+            按 <kbd class="px-1 py-0.2 bg-white rounded border border-mint-200 text-[10px]">Ctrl+F</kbd> 可快速尋找與取代文字。
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右側主編輯區 -->
+      <main class="flex-1 flex flex-col min-w-0 bg-cream-50 relative">
+        
+        <!-- 富文本格式工具列 -->
+        <div class="bg-white/95 border-b border-mint-100 px-3 sm:px-5 py-2 flex flex-wrap items-center gap-1.5 shrink-0">
+          <!-- 標題與段落格式 -->
+          <div class="flex items-center gap-0.5 pr-1.5 border-r border-gray-200">
+            <button type="button" data-block="H1" class="toolbar-btn px-2 py-1 rounded-lg text-xs font-bold text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="大標題 H1">H1</button>
+            <button type="button" data-block="H2" class="toolbar-btn px-2 py-1 rounded-lg text-xs font-bold text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="中標題 H2">H2</button>
+            <button type="button" data-block="P" class="toolbar-btn px-2 py-1 rounded-lg text-xs font-medium text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="一般內文">內文</button>
+            <button type="button" data-block="BLOCKQUOTE" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="引言區塊">
+              <i data-lucide="quote" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- 字體樣式 -->
+          <div class="flex items-center gap-0.5 pr-1.5 border-r border-gray-200">
+            <button type="button" data-cmd="bold" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="粗體 (Ctrl+B)">
+              <i data-lucide="bold" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-cmd="italic" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="斜體 (Ctrl+I)">
+              <i data-lucide="italic" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-cmd="underline" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="底線 (Ctrl+U)">
+              <i data-lucide="underline" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-cmd="strikeThrough" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="刪除線">
+              <i data-lucide="strikethrough" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- 文字顏色與螢光標記 -->
+          <div class="flex items-center gap-1 pr-1.5 border-r border-gray-200">
+            <label class="p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 cursor-pointer flex items-center gap-1 transition" title="文字顏色">
+              <i data-lucide="palette" class="w-4 h-4 text-mint-700"></i>
+              <input id="fore-color-picker" type="color" value="#2D3A34" class="w-4 h-4 border-0 bg-transparent cursor-pointer p-0" />
+            </label>
+            <label class="p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 cursor-pointer flex items-center gap-1 transition" title="螢光筆背景色">
+              <i data-lucide="highlighter" class="w-4 h-4 text-amber-500"></i>
+              <input id="hilite-color-picker" type="color" value="#FEF08A" class="w-4 h-4 border-0 bg-transparent cursor-pointer p-0" />
+            </label>
+          </div>
+
+          <!-- 清單與待辦事項 -->
+          <div class="flex items-center gap-0.5 pr-1.5 border-r border-gray-200">
+            <button type="button" data-cmd="insertUnorderedList" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="項目符號清單">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-cmd="insertOrderedList" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="編號清單">
+              <i data-lucide="list-ordered" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="insert-todo-btn" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="插入待辦核取方塊">
+              <i data-lucide="check-square" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-cmd="removeFormat" class="toolbar-btn p-1.5 rounded-lg text-gray-600 hover:bg-mint-50 hover:text-mint-700 transition" title="清除文字格式">
+              <i data-lucide="eraser" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- 進階功能：尋找取代、上傳至 Google Drive、下載 TXT -->
+          <div class="flex items-center gap-1.5 ml-auto">
+            <button type="button" id="toggle-find-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-cream-100 hover:bg-mint-50 text-gray-700 hover:text-mint-700 border border-mint-100 transition" title="尋找與取代 (Ctrl+F)">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              <span>尋找取代</span>
+            </button>
+
+            <button type="button" id="upload-drive-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-mint-50 hover:bg-mint-100 text-mint-700 border border-mint-200 transition" title="上傳檔案至 Google Drive Notepad 目錄">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+              <span>上傳檔案</span>
+            </button>
+            <input id="drive-file-input" type="file" class="hidden" />
+
+            <button type="button" id="export-txt-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-leaf-500 hover:bg-leaf-600 text-white shadow-xs transition" title="下載為 .txt 純文字檔">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>下載 TXT</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 尋找與取代列 (預設隱藏，可透過工具列或 Ctrl+F 開啟) -->
+        <div id="find-replace-bar" class="hidden bg-white border-b border-mint-200 px-3 sm:px-5 py-2.5 shadow-xs z-20">
+          <div class="max-w-4xl mx-auto flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+              <div class="relative flex-1">
+                <input id="find-input" type="text" placeholder="尋找文字..." class="w-full pl-3 pr-14 py-1.5 text-xs bg-cream-50 border border-mint-200 rounded-lg focus:outline-none focus:border-mint-500" />
+                <span id="find-counter" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 font-medium">0/0</span>
+              </div>
+              <button id="find-prev-btn" class="p-1.5 rounded-lg bg-cream-100 hover:bg-mint-50 text-gray-600" title="上一個">
+                <i data-lucide="chevron-up" class="w-4 h-4"></i>
+              </button>
+              <button id="find-next-btn" class="p-1.5 rounded-lg bg-cream-100 hover:bg-mint-50 text-gray-600" title="下一個">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+              <input id="replace-input" type="text" placeholder="取代為..." class="flex-1 px-3 py-1.5 text-xs bg-cream-50 border border-mint-200 rounded-lg focus:outline-none focus:border-mint-500" />
+              <button id="replace-one-btn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-mint-100 hover:bg-mint-200 text-mint-800 transition">取代</button>
+              <button id="replace-all-btn" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-mint-500 hover:bg-mint-600 text-white transition">全部取代</button>
+            </div>
+
+            <button id="close-find-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" title="關閉尋找列">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 筆記標題與內容捲動編輯區 -->
+        <div class="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-6">
+          <div class="max-w-4xl mx-auto">
+            <!-- 筆記資訊列：所屬群組、更新時間、置頂與刪除 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-mint-100/80">
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-gray-400 flex items-center gap-1">
+                  <i data-lucide="folder" class="w-3.5 h-3.5 text-mint-600"></i>
+                  群組：
+                </span>
+                <select id="note-group-select" class="text-xs font-medium bg-mint-50 text-mint-800 border border-mint-200 rounded-lg px-2.5 py-1 focus:outline-none focus:border-mint-500 cursor-pointer">
+                  <!-- 動態載入群組選項 -->
+                </select>
+                <span id="note-updated-at" class="text-[11px] text-gray-400 ml-1">尚未選擇筆記</span>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button id="pin-note-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-amber-500 hover:bg-amber-50 transition" title="置頂 / 取消置頂筆記">
+                  <i data-lucide="pin" class="w-4 h-4"></i>
+                </button>
+                <button id="delete-note-btn" class="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition" title="刪除此筆記">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 筆記標題輸入框 -->
+            <input
+              id="note-title-input"
+              type="text"
+              placeholder="在這裡輸入筆記標題..."
+              class="w-full text-2xl sm:text-3xl font-bold text-gray-800 placeholder-gray-300 bg-transparent border-0 focus:outline-none mb-4"
+            />
+
+            <!-- 富文本內容編輯區 -->
+            <div
+              id="note-editor"
+              contenteditable="true"
+              data-placeholder="開始寫下今天的小日子點滴、靈感或待辦事項吧..."
+              class="text-base text-gray-700"
+            ></div>
+          </div>
+        </div>
+
+        <!-- 底部狀態列：字數統計與目錄資訊 -->
+        <footer class="h-9 bg-white/85 border-t border-mint-100 px-4 sm:px-6 flex items-center justify-between text-[11px] text-gray-400 shrink-0">
+          <div class="flex items-center gap-3">
+            <span id="word-count-display">0 字</span>
+            <span class="hidden sm:inline">•</span>
+            <span class="hidden sm:inline">附件自動歸檔至 Google Drive / Notepad</span>
+          </div>
+          <div>小日子筆記 • 清新雲端版</div>
+        </footer>
+
+        <!-- Google Drive 上傳進度浮動提示框 -->
+        <div id="upload-progress-toast" class="hidden fixed bottom-12 right-5 z-40 bg-white border border-mint-200 shadow-lg rounded-2xl p-3.5 flex items-center gap-3 max-w-xs">
+          <div class="w-8 h-8 rounded-xl bg-mint-100 text-mint-600 flex items-center justify-center shrink-0 animate-pulse">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="upload-toast-title" class="text-xs font-bold text-gray-800 truncate">正在上傳檔案...</p>
+            <p id="upload-toast-sub" class="text-[11px] text-gray-500 truncate">準備連線至 Google Drive</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div> <!-- 結束 #app-shell -->
+
+  <!-- 通用對話框 Modal (取代原生 alert / confirm / prompt) -->
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-mint-100 transform transition-all">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="modal-title" class="text-lg font-bold text-gray-800">提示</h3>
+        <button id="modal-close-x" class="p-1 rounded-full text-gray-400 hover:bg-gray-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="modal-message" class="text-sm text-gray-600 leading-relaxed mb-4"></p>
+      <div id="modal-input-wrapper" class="hidden mb-4">
+        <input id="modal-input" type="text" class="w-full px-3.5 py-2.5 text-sm border border-mint-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-mint-400" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel-btn" class="px-4 py-2 text-sm font-medium rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition">取消</button>
+        <button id="modal-confirm-btn" class="px-4 py-2 text-sm font-medium rounded-xl bg-mint-500 hover:bg-mint-600 text-white transition">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase 專案連線設定 Modal -->
+  <div id="firebase-setup-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-xl border border-mint-100 my-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-mint-100 text-mint-700 flex items-center justify-center">
+            <i data-lucide="flame" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-gray-800">Firebase 即時資料庫與登入設定</h3>
+            <p class="text-[11px] text-gray-400">貼上您的 Firebase Web App 設定即可啟用 Google 登入與雲端同步</p>
+          </div>
+        </div>
+        <button id="firebase-modal-close" class="p-1.5 rounded-full text-gray-400 hover:bg-gray-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 mb-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">
+            貼上 Firebase Config (JSON 格式或 firebaseConfig 物件)
+          </label>
+          <textarea id="firebase-config-textarea" rows="7" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-project.firebaseapp.com",
+  "databaseURL": "https://your-project-default-rtdb.firebaseio.com",
+  "projectId": "your-project",
+  "storageBucket": "your-project.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}' class="w-full p-3 text-xs font-mono bg-cream-50 border border-mint-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-mint-400"></textarea>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-mint-50/80 border border-mint-200/70 text-[11px] text-gray-600 space-y-1.5 leading-relaxed">
+          <p class="font-bold text-mint-800 flex items-center gap-1">
+            <i data-lucide="info" class="w-3.5 h-3.5"></i> Firebase Console 必備設定檢查清單：
+          </p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>在 <strong>Authentication → Sign-in method</strong> 啟用 <strong>Google</strong> 登入，並在 <strong>Settings → Authorized domains</strong> 加入您的網站網域（例如 <code>localhost</code> 或 <code>username.github.io</code>）。</li>
+            <li>在 <strong>Realtime Database</strong> 建立資料庫，並確認 <code class="px-1 bg-white rounded">databaseURL</code> 已包含於上方設定中。</li>
+            <li>在 <strong>Google Cloud Console</strong> 啟用 <strong>Google Drive API</strong>，即可自動將筆記附件存進 Drive 的 <code>Notepad</code> 資料夾。</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button id="firebase-clear-config-btn" class="px-3.5 py-2 text-xs font-medium rounded-xl text-red-600 hover:bg-red-50 transition">
+          清除已儲存設定
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="firebase-cancel-setup-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition">取消</button>
+          <button id="firebase-save-config-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-mint-500 hover:bg-mint-600 text-white shadow-xs transition">儲存並連線</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知氣泡 -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Firebase & 應用程式核心邏輯 -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      reauthenticateWithPopup,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      update,
+      remove,
+      onValue,
+      off
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    // ==========================================
+    // 0. 內建 Firebase 設定區 (可直接填寫或透過畫面設定)
+    // ==========================================
+    const EMBEDDED_FIREBASE_CONFIG = null;
+    // 若您要部署至 GitHub Pages，也可直接將下方註解取消並填入您的設定：
+    /*
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+    */
+
+    const STORAGE_KEY_FB_CONFIG = 'little_days_firebase_config_v1';
+    const STORAGE_KEY_DRIVE_TOKEN = 'little_days_drive_token_v1';
+
+    // ==========================================
+    // 1. 全域狀態與預設新用戶歡迎資料
+    // ==========================================
+    const DEFAULT_GROUPS = [
+      { id: 'grp-life', name: '生活日常', order: 0 },
+      { id: 'grp-work', name: '工作靈感', order: 1 },
+      { id: 'grp-study', name: '讀書筆記', order: 2 }
+    ];
+
+    function buildDefaultNotes() {
+      const now = Date.now();
+      return [
+        {
+          id: 'note-welcome',
+          groupId: 'grp-life',
+          title: '歡迎來到「小日子筆記」🌿',
+          content: `<h2>今天也要好好記錄生活 ✨</h2><p>你的筆記已與 <b>Google 帳號</b> 綁定，並即時儲存於 <b>Firebase Realtime Database</b>：</p><ul><li><b>雲端即時同步</b>：跨裝置登入同一個 Google 帳號，筆記與群組分頁自動同步。</li><li><b>群組分頁管理</b>：左側可自由建立、重新命名或刪除筆記群組。</li><li><b>尋找與取代</b>：點擊上方「尋找取代」或按下 <code>Ctrl + F</code> 快速搜尋並替換文字。</li><li><b>匯出 TXT 純文字</b>：隨時將筆記一鍵下載為 <code>.txt</code> 檔案。</li><li><b>Google Drive 雲端附件</b>：上傳的檔案會自動存進你雲端硬碟根目錄的 <b>Notepad</b> 資料夾！</li></ul><div class="todo-item" contenteditable="false"><input type="checkbox" checked /><span class="todo-text" contenteditable="true">完成 Google 帳號登入並開啟雲端同步</span></div><div class="todo-item" contenteditable="false"><input type="checkbox" /><span class="todo-text" contenteditable="true">試試看上方的螢光筆與文字格式工具</span></div>`,
+          pinned: true,
+          updatedAt: now
+        },
+        {
+          id: 'note-idea',
+          groupId: 'grp-work',
+          title: '本週專案靈感發想 💡',
+          content: `<p>1. 優化使用者操作流程，讓介面更加直覺清爽。</p><p>2. 整理客戶回饋並安排下週迭代清單。</p><blockquote>保持簡單與專注，把每一件小事做到極致。</blockquote>`,
+          pinned: false,
+          updatedAt: now - 3600000
+        }
+      ];
+    }
+
+    let state = {
+      groups: [],
+      notes: [],
+      activeGroupId: 'ALL',
+      activeNoteId: null,
+      searchQuery: '',
+      user: null,
+      firebaseReady: false,
+      driveAccessToken: sessionStorage.getItem(STORAGE_KEY_DRIVE_TOKEN) || null,
+      driveFolderId: null,
+      findMatches: [],
+      currentMatchIndex: -1
+    };
+
+    let firebaseApp = null;
+    let auth = null;
+    let rtdb = null;
+    let groupsRef = null;
+    let notesRef = null;
+    let saveTimer = null;
+    let isInitialSeedDone = false;
+
+    // ==========================================
+    // 2. DOM 元素參照
+    // ==========================================
+    const els = {
+      // 登入閘門與設定
+      loginGate: document.getElementById('login-gate'),
+      appShell: document.getElementById('app-shell'),
+      googleLoginBtn: document.getElementById('google-login-btn'),
+      googleLoginBtnText: document.getElementById('google-login-btn-text'),
+      firebaseConfigIndicator: document.getElementById('firebase-config-indicator'),
+      firebaseConfigStatusText: document.getElementById('firebase-config-status-text'),
+      openFirebaseSetupBtn: document.getElementById('open-firebase-setup-btn'),
+      firebaseSetupModal: document.getElementById('firebase-setup-modal'),
+      firebaseModalClose: document.getElementById('firebase-modal-close'),
+      firebaseCancelSetupBtn: document.getElementById('firebase-cancel-setup-btn'),
+      firebaseSaveConfigBtn: document.getElementById('firebase-save-config-btn'),
+      firebaseClearConfigBtn: document.getElementById('firebase-clear-config-btn'),
+      firebaseConfigTextarea: document.getElementById('firebase-config-textarea'),
+
+      // 頂部使用者資訊與登出
+      userAvatar: document.getElementById('user-avatar'),
+      userAvatarFallback: document.getElementById('user-avatar-fallback'),
+      userDisplayName: document.getElementById('user-display-name'),
+      logoutBtn: document.getElementById('logout-btn'),
+      driveStatusBtn: document.getElementById('drive-status-btn'),
+      driveBadge: document.getElementById('drive-badge'),
+
+      // 側邊欄與筆記列表
+      sidebar: document.getElementById('sidebar'),
+      sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+      mobileMenuBtn: document.getElementById('mobile-menu-btn'),
+      groupsList: document.getElementById('groups-list'),
+      notesList: document.getElementById('notes-list'),
+      currentGroupName: document.getElementById('current-group-name'),
+      notesCountBadge: document.getElementById('notes-count-badge'),
+      groupActions: document.getElementById('group-actions'),
+      searchInput: document.getElementById('search-notes-input'),
+      clearSearchBtn: document.getElementById('clear-search-btn'),
+      newNoteBtn: document.getElementById('new-note-btn'),
+      addGroupBtn: document.getElementById('add-group-btn'),
+      renameGroupBtn: document.getElementById('rename-group-btn'),
+      deleteGroupBtn: document.getElementById('delete-group-btn'),
+
+      // 編輯區
+      noteTitleInput: document.getElementById('note-title-input'),
+      noteEditor: document.getElementById('note-editor'),
+      noteGroupSelect: document.getElementById('note-group-select'),
+      noteUpdatedAt: document.getElementById('note-updated-at'),
+      wordCountDisplay: document.getElementById('word-count-display'),
+      pinNoteBtn: document.getElementById('pin-note-btn'),
+      deleteNoteBtn: document.getElementById('delete-note-btn'),
+      saveDot: document.getElementById('save-dot'),
+      saveText: document.getElementById('save-text'),
+
+      // 工具列與尋找取代
+      foreColorPicker: document.getElementById('fore-color-picker'),
+      hiliteColorPicker: document.getElementById('hilite-color-picker'),
+      insertTodoBtn: document.getElementById('insert-todo-btn'),
+      toggleFindBtn: document.getElementById('toggle-find-btn'),
+      findReplaceBar: document.getElementById('find-replace-bar'),
+      findInput: document.getElementById('find-input'),
+      replaceInput: document.getElementById('replace-input'),
+      findCounter: document.getElementById('find-counter'),
+      findPrevBtn: document.getElementById('find-prev-btn'),
+      findNextBtn: document.getElementById('find-next-btn'),
+      replaceOneBtn: document.getElementById('replace-one-btn'),
+      replaceAllBtn: document.getElementById('replace-all-btn'),
+      closeFindBtn: document.getElementById('close-find-btn'),
+      exportTxtBtn: document.getElementById('export-txt-btn'),
+
+      // Google Drive 上傳
+      uploadDriveBtn: document.getElementById('upload-drive-btn'),
+      driveFileInput: document.getElementById('drive-file-input'),
+      uploadProgressToast: document.getElementById('upload-progress-toast'),
+      uploadToastTitle: document.getElementById('upload-toast-title'),
+      uploadToastSub: document.getElementById('upload-toast-sub'),
+    };
+
+    // ==========================================
+    // 4. Firebase 初始化、Google 登入與 Realtime Database 同步
+    // ==========================================
+    function getStoredFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const parsed = JSON.parse(__firebase_config);
+          if (parsed && parsed.apiKey) return parsed;
+        }
+      } catch (e) {
+        console.warn('解析環境 __firebase_config 失敗:', e);
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('讀取本機 Firebase 設定失敗:', e);
+      }
+      return null;
+    }
+
+    // 解析使用者貼上的 JSON 或 JS 物件格式設定
+    function parseFirebaseConfigInput(rawText) {
+      let cleaned = rawText.trim();
+      if (!cleaned) return null;
+      // 移除 const firebaseConfig = 與結尾分號
+      cleaned = cleaned.replace(/^(const|let|var)\s+\w+\s*=\s*/, '').replace(/;+\s*$/, '');
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {
+        // 嘗試將未加雙引號的 JS key 轉為標準 JSON
+        const jsonified = cleaned
+          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*([}\]])/g, '$1');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    async function initFirebaseSystem() {
+      const config = getStoredFirebaseConfig();
+      if (!config || !config.apiKey || !config.databaseURL) {
+        state.firebaseReady = false;
+        els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-amber-400';
+        els.firebaseConfigStatusText.textContent = config && !config.databaseURL
+          ? '設定缺少 databaseURL，請點擊下方補充設定'
+          : '尚未設定 Firebase 專案，請點擊下方「Firebase 連線設定」';
+        return;
+      }
+
+      try {
+        // 若已有舊的 Firebase App 實例先清除
+        if (getApps().length > 0) {
+          await Promise.all(getApps().map((app) => deleteApp(app)));
+        }
+
+        firebaseApp = initializeApp(config);
+        auth = getAuth(firebaseApp);
+        rtdb = getDatabase(firebaseApp);
+        state.firebaseReady = true;
+
+        els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-mint-500';
+        els.firebaseConfigStatusText.textContent = `已連線專案：${config.projectId || 'Firebase Ready'}`;
+
+        // 監聽 Google 登入狀態變化
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            handleUserSignedIn(user);
+          } else {
+            handleUserSignedOut();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase 初始化失敗:', err);
+        state.firebaseReady = false;
+        els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-red-500';
+        els.firebaseConfigStatusText.textContent = 'Firebase 設定格式錯誤，請重新檢查';
+      }
+    }
+
+    // 建立包含 Google Drive 檔案權限的 GoogleAuthProvider
+    function createGoogleProvider() {
+      const provider = new GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/drive.file');
+      provider.setCustomParameters({ prompt: 'select_account' });
+      return provider;
+    }
+
+    // 點擊「使用 Google 帳號登入」
+    els.googleLoginBtn.onclick = async () => {
+      if (!state.firebaseReady || !auth) {
+        openFirebaseSetupModal();
+        showToast('請先填入您的 Firebase 連線設定', 'warning');
+        return;
+      }
+
+      try {
+        els.googleLoginBtn.disabled = true;
+        els.googleLoginBtnText.textContent = '正在開啟 Google 登入視窗...';
+
+        const provider = createGoogleProvider();
+        const result = await signInWithPopup(auth, provider);
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+
+        if (credential && credential.accessToken) {
+          state.driveAccessToken = credential.accessToken;
+          sessionStorage.setItem(STORAGE_KEY_DRIVE_TOKEN, credential.accessToken);
+          updateDriveBadgeUI();
+        }
+        showToast(`歡迎回來，${result.user.displayName || '小日子旅人'}！`, 'success');
+      } catch (err) {
+        console.error('Google 登入失敗:', err);
+        if (err.code === 'auth/unauthorized-domain') {
+          showToast('此網域尚未加入 Firebase Authorized Domains，請檢查設定', 'error');
+        } else if (err.code !== 'auth/popup-closed-by-user') {
+          showToast('登入失敗：' + (err.message || err.code), 'error');
+        }
+      } finally {
+        els.googleLoginBtn.disabled = false;
+        els.googleLoginBtnText.textContent = '使用 Google 帳號登入';
+      }
+    };
+
+    // 登入成功：切換畫面並訂閱該使用者的 Firebase Realtime Database
+    function handleUserSignedIn(user) {
+      state.user = user;
+      isInitialSeedDone = false;
+
+      // 更新頂部使用者資訊
+      els.userDisplayName.textContent = user.displayName || user.email || 'Google 使用者';
+      if (user.photoURL) {
+        els.userAvatar.src = user.photoURL;
+        els.userAvatar.classList.remove('hidden');
+        els.userAvatarFallback.classList.add('hidden');
+      } else {
+        els.userAvatar.classList.add('hidden');
+        els.userAvatarFallback.classList.remove('hidden');
+        els.userAvatarFallback.textContent = (user.displayName || user.email || 'U')[0].toUpperCase();
+      }
+      updateDriveBadgeUI();
+
+      // 切換顯示主應用程式
+      els.loginGate.classList.add('hidden');
+      els.appShell.classList.remove('hidden');
+      lucide.createIcons();
+
+      // 訂閱該使用者專屬的 Realtime Database 節點: users/{uid}/groups 與 users/{uid}/notes
+      subscribeRealtimeDatabase(user.uid);
+    }
+
+    // 登出：清除監聽器並回到登入閘門
+    function handleUserSignedOut() {
+      if (groupsRef) off(groupsRef);
+      if (notesRef) off(notesRef);
+      groupsRef = null;
+      notesRef = null;
+
+      state.user = null;
+      state.groups = [];
+      state.notes = [];
+      state.activeNoteId = null;
+      state.driveAccessToken = null;
+      state.driveFolderId = null;
+      sessionStorage.removeItem(STORAGE_KEY_DRIVE_TOKEN);
+
+      els.appShell.classList.add('hidden');
+      els.loginGate.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    els.logoutBtn.onclick = async () => {
+      const confirmed = await openModal({
+        title: '登出 Google 帳號',
+        message: '確定要登出目前帳號嗎？您的所有筆記都已安全儲存在 Firebase 雲端。',
+        confirmText: '確定登出'
+      });
+      if (!confirmed) return;
+
+      try {
+        await signOut(auth);
+        showToast('已安全登出帳號', 'info');
+      } catch (err) {
+        showToast('登出發生錯誤：' + err.message, 'error');
+      }
+    };
+
+    // 即時監聽 Firebase Realtime Database
+    function subscribeRealtimeDatabase(uid) {
+      groupsRef = ref(rtdb, `users/${uid}/groups`);
+      notesRef = ref(rtdb, `users/${uid}/notes`);
+
+      let groupsLoaded = false;
+      let notesLoaded = false;
+
+      const checkAndSeedNewUser = async () => {
+        if (!groupsLoaded || !notesLoaded || isInitialSeedDone) return;
+        isInitialSeedDone = true;
+
+        if (state.groups.length === 0 && state.notes.length === 0) {
+          const updates = {};
+          DEFAULT_GROUPS.forEach((g) => {
+            updates[`users/${uid}/groups/${g.id}`] = g;
+          });
+          buildDefaultNotes().forEach((n) => {
+            updates[`users/${uid}/notes/${n.id}`] = n;
+          });
+          await update(ref(rtdb), updates);
+        }
+      };
+
+      onValue(groupsRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          state.groups = Object.values(data).sort((a, b) => (a.order || 0) - (b.order || 0));
+        } else {
+          state.groups = [];
+        }
+        groupsLoaded = true;
+        checkAndSeedNewUser();
+        renderGroups();
+        renderGroupSelect();
+      }, (err) => {
+        console.error('Realtime Database 讀取群組錯誤:', err);
+        showToast('讀取群組失敗，請確認 Realtime Database 權限規則', 'error');
+      });
+
+      onValue(notesRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          state.notes = Object.values(data);
+        } else {
+          state.notes = [];
+        }
+        notesLoaded = true;
+        checkAndSeedNewUser();
+
+        if (!state.activeNoteId || !state.notes.some((n) => n.id === state.activeNoteId)) {
+          state.activeNoteId = getFilteredNotes()[0]?.id || state.notes[0]?.id || null;
+        }
+        renderNotesList();
+        // 避免使用者正在專心打字時被遠端快照覆蓋游標位置
+        if (document.activeElement !== els.noteEditor && document.activeElement !== els.noteTitleInput) {
+          loadActiveNoteIntoEditor();
+        }
+      }, (err) => {
+        console.error('Realtime Database 讀取筆記錯誤:', err);
+        showToast('讀取筆記失敗：' + err.message, 'error');
+      });
+    }
+
+    async function saveGroupToCloud(group) {
+      if (!rtdb || !state.user) return;
+      try {
+        await set(ref(rtdb, `users/${state.user.uid}/groups/${group.id}`), group);
+      } catch (e) {
+        console.error('儲存群組失敗:', e);
+        showToast('儲存群組失敗：' + e.message, 'error');
+      }
+    }
+
+    async function deleteGroupFromCloud(groupId) {
+      if (!rtdb || !state.user) return;
+      try {
+        await remove(ref(rtdb, `users/${state.user.uid}/groups/${groupId}`));
+      } catch (e) {
+        console.error('刪除群組失敗:', e);
+      }
+    }
+
+    async function saveNoteToCloud(note) {
+      if (!rtdb || !state.user) return;
+      try {
+        await set(ref(rtdb, `users/${state.user.uid}/notes/${note.id}`), note);
+      } catch (e) {
+        console.error('儲存筆記失敗:', e);
+        showToast('雲端儲存失敗：' + e.message, 'error');
+      }
+    }
+
+    async function deleteNoteFromCloud(noteId) {
+      if (!rtdb || !state.user) return;
+      try {
+        await remove(ref(rtdb, `users/${state.user.uid}/notes/${noteId}`));
+      } catch (e) {
+        console.error('刪除筆記失敗:', e);
+      }
+    }
+
+    // Firebase 設定 Modal 事件
+    function openFirebaseSetupModal() {
+      const currentConfig = getStoredFirebaseConfig();
+      els.firebaseConfigTextarea.value = currentConfig ? JSON.stringify(currentConfig, null, 2) : '';
+      els.firebaseSetupModal.classList.remove('hidden');
+    }
+
+    els.openFirebaseSetupBtn.onclick = openFirebaseSetupModal;
+    els.firebaseModalClose.onclick = () => els.firebaseSetupModal.classList.add('hidden');
+    els.firebaseCancelSetupBtn.onclick = () => els.firebaseSetupModal.classList.add('hidden');
+
+    els.firebaseSaveConfigBtn.onclick = async () => {
+      try {
+        const parsed = parseFirebaseConfigInput(els.firebaseConfigTextarea.value);
+        if (!parsed || !parsed.apiKey || !parsed.authDomain || !parsed.databaseURL) {
+          showToast('請確認設定包含 apiKey、authDomain 與 databaseURL', 'warning');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(parsed));
+        els.firebaseSetupModal.classList.add('hidden');
+        await initFirebaseSystem();
+        showToast('Firebase 設定已儲存並連線成功！', 'success');
+      } catch (err) {
+        showToast('JSON 格式解析失敗，請檢查貼上的內容', 'error');
+      }
+    };
+
+    els.firebaseClearConfigBtn.onclick = async () => {
+      localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
+      els.firebaseConfigTextarea.value = '';
+      els.firebaseSetupModal.classList.add('hidden');
+      await initFirebaseSystem();
+      showToast('已清除本機儲存的 Firebase 設定', 'info');
+    };
+
+    // ==========================================
+    // 5. 群組分頁渲染與 CRUD 操作
+    // ==========================================
+    function renderGroups() {
+      const allCount = state.notes.length;
+      let html = `
+        <button data-group-id="ALL" class="group-tab-btn px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center gap-1.5 ${
+          state.activeGroupId === 'ALL'
+            ? 'bg-mint-500 text-white shadow-xs'
+            : 'bg-white text-gray-600 hover:bg-mint-50 border border-mint-100'
+        }">
+          <span>全部筆記</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded-full ${
+            state.activeGroupId === 'ALL' ? 'bg-white/20 text-white' : 'bg-cream-100 text-gray-500'
+          }">${allCount}</span>
+        </button>
+      `;
+
+      state.groups.forEach((grp) => {
+        const count = state.notes.filter((n) => n.groupId === grp.id).length;
+        const isActive = state.activeGroupId === grp.id;
+        html += `
+          <button data-group-id="${grp.id}" class="group-tab-btn px-3 py-1.5 rounded-full text-xs font-medium transition flex items-center gap-1.5 ${
+            isActive
+              ? 'bg-mint-500 text-white shadow-xs'
+              : 'bg-white text-gray-600 hover:bg-mint-50 border border-mint-100'
+          }">
+            <span>${escapeHtml(grp.name)}</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${
+              isActive ? 'bg-white/20 text-white' : 'bg-cream-100 text-gray-500'
+            }">${count}</span>
+          </button>
+        `;
+      });
+
+      els.groupsList.innerHTML = html;
+
+      // 綁定群組切換事件
+      els.groupsList.querySelectorAll('.group-tab-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.activeGroupId = btn.dataset.groupId;
+          updateGroupHeaderUI();
+          renderGroups();
+          const filtered = getFilteredNotes();
+          if (!filtered.some((n) => n.id === state.activeNoteId)) {
+            state.activeNoteId = filtered[0]?.id || null;
+            loadActiveNoteIntoEditor();
+          }
+          renderNotesList();
+        };
+      });
+
+      updateGroupHeaderUI();
+    }
+
+    function updateGroupHeaderUI() {
+      if (state.activeGroupId === 'ALL') {
+        els.currentGroupName.textContent = '全部筆記';
+        els.groupActions.classList.add('hidden');
+        els.groupActions.classList.remove('flex');
+      } else {
+        const grp = state.groups.find((g) => g.id === state.activeGroupId);
+        els.currentGroupName.textContent = grp ? grp.name : '未分類';
+        els.groupActions.classList.remove('hidden');
+        els.groupActions.classList.add('flex');
+      }
+    }
+
+    function renderGroupSelect() {
+      const optionsHtml = state.groups
+        .map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`)
+        .join('');
+      els.noteGroupSelect.innerHTML = optionsHtml || '<option value="">預設群組</option>';
+
+      const activeNote = getActiveNote();
+      if (activeNote && activeNote.groupId) {
+        els.noteGroupSelect.value = activeNote.groupId;
+      }
+    }
+
+    els.addGroupBtn.onclick = async () => {
+      const name = await openModal({
+        title: '新增筆記群組',
+        message: '請輸入新群組的名稱（例如：旅行計畫、美食清單、讀書心得）：',
+        showInput: true,
+        confirmText: '建立群組'
+      });
+      if (!name) return;
+
+      const newGroup = {
+        id: 'grp-' + Date.now(),
+        name,
+        order: state.groups.length
+      };
+      state.groups.push(newGroup);
+      state.activeGroupId = newGroup.id;
+      await saveGroupToCloud(newGroup);
+      renderGroups();
+      renderGroupSelect();
+      renderNotesList();
+      showToast(`已建立群組「${name}」`, 'success');
+    };
+
+    els.renameGroupBtn.onclick = async () => {
+      const grp = state.groups.find((g) => g.id === state.activeGroupId);
+      if (!grp) return;
+
+      const newName = await openModal({
+        title: '重新命名群組',
+        message: '請輸入新的群組名稱：',
+        showInput: true,
+        defaultValue: grp.name,
+        confirmText: '儲存名稱'
+      });
+      if (!newName || newName === grp.name) return;
+
+      grp.name = newName;
+      await saveGroupToCloud(grp);
+      renderGroups();
+      renderGroupSelect();
+      showToast(`已更名為「${newName}」`, 'success');
+    };
+
+    els.deleteGroupBtn.onclick = async () => {
+      const grp = state.groups.find((g) => g.id === state.activeGroupId);
+      if (!grp) return;
+
+      if (state.groups.length <= 1) {
+        showToast('至少需要保留一個筆記群組喔！', 'warning');
+        return;
+      }
+
+      const confirmed = await openModal({
+        title: '刪除群組',
+        message: `確定要刪除「${grp.name}」群組嗎？該群組內的筆記將會自動轉移至其他群組，不會被刪除。`,
+        confirmText: '確定刪除',
+        isDanger: true
+      });
+      if (!confirmed) return;
+
+      const fallbackGroup = state.groups.find((g) => g.id !== grp.id);
+      const affectedNotes = state.notes.filter((n) => n.groupId === grp.id);
+
+      for (const note of affectedNotes) {
+        note.groupId = fallbackGroup.id;
+        await saveNoteToCloud(note);
+      }
+
+      state.groups = state.groups.filter((g) => g.id !== grp.id);
+      state.activeGroupId = 'ALL';
+      await deleteGroupFromCloud(grp.id);
+      renderGroups();
+      renderGroupSelect();
+      renderNotesList();
+      showToast(`已刪除群組「${grp.name}」`, 'info');
+    };
+
+    // ==========================================
+    // 6. 筆記列表渲染、搜尋與 CRUD 操作
+    // ==========================================
+    function getFilteredNotes() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.notes
+        .filter((note) => {
+          const matchGroup = state.activeGroupId === 'ALL' || note.groupId === state.activeGroupId;
+          if (!matchGroup) return false;
+          if (!q) return true;
+          const plainText = stripHtml(note.content || '').toLowerCase();
+          const title = (note.title || '').toLowerCase();
+          return title.includes(q) || plainText.includes(q);
+        })
+        .sort((a, b) => {
+          if (Boolean(b.pinned) !== Boolean(a.pinned)) {
+            return b.pinned ? 1 : -1;
+          }
+          return (b.updatedAt || 0) - (a.updatedAt || 0);
+        });
+    }
+
+    function getActiveNote() {
+      return state.notes.find((n) => n.id === state.activeNoteId) || null;
+    }
+
+    function renderNotesList() {
+      const filtered = getFilteredNotes();
+      els.notesCountBadge.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        els.notesList.innerHTML = `
+          <div class="text-center py-10 px-4 text-gray-400">
+            <i data-lucide="notebook-pen" class="w-9 h-9 mx-auto mb-2 text-mint-300"></i>
+            <p class="text-xs font-medium text-gray-500">目前沒有符合條件的筆記</p>
+            <p class="text-[11px] mt-1">點擊上方「新增筆記」開始記錄吧！</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      els.notesList.innerHTML = filtered
+        .map((note) => {
+          const isSelected = note.id === state.activeNoteId;
+          const grp = state.groups.find((g) => g.id === note.groupId);
+          const preview = stripHtml(note.content || '').slice(0, 55) || '尚無內文...';
+          return `
+            <div data-note-id="${note.id}" class="note-card cursor-pointer p-3 rounded-2xl border transition-all ${
+              isSelected
+                ? 'bg-white border-mint-400 shadow-card ring-1 ring-mint-200'
+                : 'bg-white/75 hover:bg-white border-transparent hover:border-mint-200'
+            }">
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <h3 class="text-xs sm:text-sm font-bold text-gray-800 line-clamp-1">
+                  ${escapeHtml(note.title || '無標題筆記')}
+                </h3>
+                ${
+                  note.pinned
+                    ? '<span class="text-amber-500 shrink-0" title="已置頂"><i data-lucide="pin" class="w-3.5 h-3.5 fill-amber-400"></i></span>'
+                    : ''
+                }
+              </div>
+              <p class="text-[11px] text-gray-500 line-clamp-2 leading-relaxed mb-2">${escapeHtml(preview)}</p>
+              <div class="flex items-center justify-between text-[10px] text-gray-400">
+                <span class="px-2 py-0.5 rounded-md bg-mint-50 text-mint-700 font-medium">${escapeHtml(
+                  grp ? grp.name : '未分類'
+                )}</span>
+                <span>${formatRelativeDate(note.updatedAt)}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      els.notesList.querySelectorAll('.note-card').forEach((card) => {
+        card.onclick = () => {
+          flushPendingAutoSave();
+          state.activeNoteId = card.dataset.noteId;
+          loadActiveNoteIntoEditor();
+          renderNotesList();
+          closeMobileSidebar();
+        };
+      });
+
+      lucide.createIcons();
+    }
+
+    function loadActiveNoteIntoEditor() {
+      clearFindHighlights();
+      const note = getActiveNote();
+
+      if (!note) {
+        els.noteTitleInput.value = '';
+        els.noteEditor.innerHTML = '';
+        els.noteUpdatedAt.textContent = '尚未選擇筆記';
+        els.wordCountDisplay.textContent = '0 字';
+        return;
+      }
+
+      els.noteTitleInput.value = note.title || '';
+      els.noteEditor.innerHTML = note.content || '';
+      if (note.groupId) {
+        els.noteGroupSelect.value = note.groupId;
+      }
+      els.noteUpdatedAt.textContent = `更新於 ${formatRelativeDate(note.updatedAt)}`;
+      updatePinButtonUI(Boolean(note.pinned));
+      updateWordCount();
+      bindTodoCheckboxes();
+    }
+
+    function updatePinButtonUI(isPinned) {
+      if (isPinned) {
+        els.pinNoteBtn.classList.add('text-amber-500', 'bg-amber-50');
+        els.pinNoteBtn.classList.remove('text-gray-400');
+      } else {
+        els.pinNoteBtn.classList.remove('text-amber-500', 'bg-amber-50');
+        els.pinNoteBtn.classList.add('text-gray-400');
+      }
+    }
+
+    els.newNoteBtn.onclick = async () => {
+      flushPendingAutoSave();
+      const targetGroupId =
+        state.activeGroupId !== 'ALL'
+          ? state.activeGroupId
+          : state.groups[0]?.id || 'grp-life';
+
+      const newNote = {
+        id: 'note-' + Date.now(),
+        groupId: targetGroupId,
+        title: '',
+        content: '',
+        pinned: false,
+        updatedAt: Date.now()
+      };
+
+      state.notes.unshift(newNote);
+      state.activeNoteId = newNote.id;
+      await saveNoteToCloud(newNote);
+      renderGroups();
+      renderNotesList();
+      loadActiveNoteIntoEditor();
+      closeMobileSidebar();
+      els.noteTitleInput.focus();
+      showToast('已建立新筆記', 'success');
+    };
+
+    els.pinNoteBtn.onclick = async () => {
+      const note = getActiveNote();
+      if (!note) return;
+      note.pinned = !note.pinned;
+      note.updatedAt = Date.now();
+      updatePinButtonUI(note.pinned);
+      await saveNoteToCloud(note);
+      renderNotesList();
+      showToast(note.pinned ? '已置頂此筆記' : '已取消置頂', 'info');
+    };
+
+    els.deleteNoteBtn.onclick = async () => {
+      const note = getActiveNote();
+      if (!note) return;
+
+      const confirmed = await openModal({
+        title: '刪除筆記',
+        message: `確定要永久刪除「${note.title || '無標題筆記'}」嗎？此動作無法復原。`,
+        confirmText: '確定刪除',
+        isDanger: true
+      });
+      if (!confirmed) return;
+
+      const deletedId = note.id;
+      state.notes = state.notes.filter((n) => n.id !== deletedId);
+      await deleteNoteFromCloud(deletedId);
+
+      const remaining = getFilteredNotes();
+      state.activeNoteId = remaining[0]?.id || state.notes[0]?.id || null;
+      renderGroups();
+      renderNotesList();
+      loadActiveNoteIntoEditor();
+      showToast('已刪除筆記', 'info');
+    };
+
+    els.noteGroupSelect.onchange = async () => {
+      const note = getActiveNote();
+      if (!note) return;
+      note.groupId = els.noteGroupSelect.value;
+      note.updatedAt = Date.now();
+      await saveNoteToCloud(note);
+      renderGroups();
+      renderNotesList();
+      showToast('已移動筆記群組', 'success');
+    };
+
+    els.searchInput.oninput = () => {
+      state.searchQuery = els.searchInput.value;
+      els.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      renderNotesList();
+    };
+
+    els.clearSearchBtn.onclick = () => {
+      state.searchQuery = '';
+      els.searchInput.value = '';
+      els.clearSearchBtn.classList.add('hidden');
+      renderNotesList();
+    };
+
+    // ==========================================
+    // 7. 自動儲存引擎 (防抖同步至 Firebase Realtime DB)
+    // ==========================================
+    function setSaveStatus(status) {
+      if (status === 'saving') {
+        els.saveDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+        els.saveText.textContent = '正在同步...';
+      } else {
+        els.saveDot.className = 'w-2 h-2 rounded-full bg-mint-500';
+        els.saveText.textContent = '已同步至 Firebase';
+      }
+    }
+
+    function triggerAutoSave() {
+      updateWordCount();
+      setSaveStatus('saving');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        performAutoSave();
+      }, 650);
+    }
+
+    function flushPendingAutoSave() {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        performAutoSave();
+      }
+    }
+
+    async function performAutoSave() {
+      saveTimer = null;
+      let note = getActiveNote();
+
+      // 若目前無選取筆記但使用者開始輸入，自動建立一篇新筆記
+      if (!note) {
+        const defaultGrp =
+          state.activeGroupId !== 'ALL' ? state.activeGroupId : state.groups[0]?.id || 'grp-life';
+        note = {
+          id: 'note-' + Date.now(),
+          groupId: defaultGrp,
+          title: '',
+          content: '',
+          pinned: false,
+          updatedAt: Date.now()
+        };
+        state.notes.unshift(note);
+        state.activeNoteId = note.id;
+      }
+
+      // 儲存前移除暫時性的尋找高亮標籤
+      const cleanClone = els.noteEditor.cloneNode(true);
+      cleanClone.querySelectorAll('mark.find-highlight').forEach((mark) => {
+        mark.replaceWith(document.createTextNode(mark.textContent));
+      });
+
+      note.title = els.noteTitleInput.value;
+      note.content = cleanClone.innerHTML;
+      note.updatedAt = Date.now();
+
+      els.noteUpdatedAt.textContent = '更新於 剛剛';
+      await saveNoteToCloud(note);
+      setSaveStatus('saved');
+      renderNotesList();
+    }
+
+    els.noteTitleInput.addEventListener('input', triggerAutoSave);
+    els.noteEditor.addEventListener('input', () => {
+      bindTodoCheckboxes();
+      triggerAutoSave();
+    });
+
+    function updateWordCount() {
+      const text = stripHtml(els.noteEditor.innerHTML).replace(/\s+/g, '');
+      els.wordCountDisplay.textContent = `${text.length} 字`;
+    }
+
+    // ==========================================
+    // 8. 富文本格式工具列與待辦核取方塊
+    // ==========================================
+    document.querySelectorAll('[data-cmd]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        document.execCommand(btn.dataset.cmd, false, null);
+        triggerAutoSave();
+      });
+    });
+
+    document.querySelectorAll('[data-block]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        document.execCommand('formatBlock', false, `<${btn.dataset.block}>`);
+        triggerAutoSave();
+      });
+    });
+
+    els.foreColorPicker.addEventListener('input', (e) => {
+      els.noteEditor.focus();
+      document.execCommand('foreColor', false, e.target.value);
+      triggerAutoSave();
+    });
+
+    els.hiliteColorPicker.addEventListener('input', (e) => {
+      els.noteEditor.focus();
+      document.execCommand('hiliteColor', false, e.target.value);
+      triggerAutoSave();
+    });
+
+    els.insertTodoBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      els.noteEditor.focus();
+      const todoHtml = `<div class="todo-item" contenteditable="false"><input type="checkbox" /><span class="todo-text" contenteditable="true">待辦事項...</span></div><p><br></p>`;
+      document.execCommand('insertHTML', false, todoHtml);
+      bindTodoCheckboxes();
+      triggerAutoSave();
+    });
+
+    function bindTodoCheckboxes() {
+      els.noteEditor.querySelectorAll('.todo-item input[type="checkbox"]').forEach((cb) => {
+        cb.onchange = () => {
+          const item = cb.closest('.todo-item');
+          if (cb.checked) {
+            cb.setAttribute('checked', 'checked');
+            item?.classList.add('checked');
+          } else {
+            cb.removeAttribute('checked');
+            item?.classList.remove('checked');
+          }
+          triggerAutoSave();
+        };
+      });
+    }
+
+    // ==========================================
+    // 9. 尋找與取代功能 (Ctrl + F)
+    // ==========================================
+    function openFindBar() {
+      els.findReplaceBar.classList.remove('hidden');
+      els.findInput.focus();
+      els.findInput.select();
+      performFind();
+    }
+
+    function closeFindBar() {
+      els.findReplaceBar.classList.add('hidden');
+      clearFindHighlights();
+    }
+
+    function clearFindHighlights() {
+      els.noteEditor.querySelectorAll('mark.find-highlight').forEach((mark) => {
+        mark.replaceWith(document.createTextNode(mark.textContent));
+      });
+      els.noteEditor.normalize();
+      state.findMatches = [];
+      state.currentMatchIndex = -1;
+      els.findCounter.textContent = '0/0';
+    }
+
+    function performFind() {
+      clearFindHighlights();
+      const keyword = els.findInput.value;
+      if (!keyword) return;
+
+      const walker = document.createTreeWalker(els.noteEditor, NodeFilter.SHOW_TEXT, null);
+      const textNodes = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && node.nodeValue.toLowerCase().includes(keyword.toLowerCase())) {
+          textNodes.push(node);
+        }
+      }
+
+      const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedKeyword})`, 'gi');
+
+      textNodes.forEach((textNode) => {
+        const parts = textNode.nodeValue.split(regex);
+        if (parts.length <= 1) return;
+        const frag = document.createDocumentFragment();
+        parts.forEach((part) => {
+          if (part.toLowerCase() === keyword.toLowerCase()) {
+            const mark = document.createElement('mark');
+            mark.className = 'find-highlight';
+            mark.textContent = part;
+            frag.appendChild(mark);
+          } else if (part) {
+            frag.appendChild(document.createTextNode(part));
+          }
+        });
+        textNode.parentNode.replaceChild(frag, textNode);
+      });
+
+      state.findMatches = Array.from(els.noteEditor.querySelectorAll('mark.find-highlight'));
+      if (state.findMatches.length > 0) {
+        state.currentMatchIndex = 0;
+        highlightCurrentMatch();
+      } else {
+        els.findCounter.textContent = '0/0';
+      }
+    }
+
+    function highlightCurrentMatch() {
+      state.findMatches.forEach((m, idx) => {
+        m.classList.toggle('active', idx === state.currentMatchIndex);
+      });
+      const current = state.findMatches[state.currentMatchIndex];
+      if (current) {
+        current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        els.findCounter.textContent = `${state.currentMatchIndex + 1}/${state.findMatches.length}`;
+      }
+    }
+
+    els.toggleFindBtn.onclick = () => {
+      if (els.findReplaceBar.classList.contains('hidden')) openFindBar();
+      else closeFindBar();
+    };
+    els.closeFindBtn.onclick = closeFindBar;
+    els.findInput.addEventListener('input', performFind);
+
+    els.findNextBtn.onclick = () => {
+      if (state.findMatches.length === 0) return;
+      state.currentMatchIndex = (state.currentMatchIndex + 1) % state.findMatches.length;
+      highlightCurrentMatch();
+    };
+
+    els.findPrevBtn.onclick = () => {
+      if (state.findMatches.length === 0) return;
+      state.currentMatchIndex =
+        (state.currentMatchIndex - 1 + state.findMatches.length) % state.findMatches.length;
+      highlightCurrentMatch();
+    };
+
+    els.replaceOneBtn.onclick = () => {
+      if (state.findMatches.length === 0 || state.currentMatchIndex < 0) return;
+      const targetMark = state.findMatches[state.currentMatchIndex];
+      const replacement = els.replaceInput.value;
+      targetMark.replaceWith(document.createTextNode(replacement));
+      els.noteEditor.normalize();
+      performFind();
+      triggerAutoSave();
+      showToast('已取代 1 處文字', 'success');
+    };
+
+    els.replaceAllBtn.onclick = () => {
+      if (state.findMatches.length === 0) return;
+      const count = state.findMatches.length;
+      const replacement = els.replaceInput.value;
+      state.findMatches.forEach((mark) => {
+        mark.replaceWith(document.createTextNode(replacement));
+      });
+      els.noteEditor.normalize();
+      clearFindHighlights();
+      triggerAutoSave();
+      showToast(`已全部取代 ${count} 處文字`, 'success');
+    };
+
+    // 全域快捷鍵 Ctrl + F 開啟尋找取代
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        if (!els.appShell.classList.contains('hidden')) {
+          e.preventDefault();
+          openFindBar();
+        }
+      } else if (e.key === 'Escape' && !els.findReplaceBar.classList.contains('hidden')) {
+        closeFindBar();
+      }
+    });
+
+    // ==========================================
+    // 10. 下載匯出為 .txt 純文字檔與通知對話框
+    // ==========================================
+    function stripHtml(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      return tmp.textContent || tmp.innerText || '';
+    }
+
+    function htmlToPlainText(html) {
+      const container = document.createElement('div');
+      container.innerHTML = html;
+
+      container.querySelectorAll('.todo-item').forEach((item) => {
+        const checked = item.querySelector('input[type="checkbox"]')?.checked;
+        const text = item.querySelector('.todo-text')?.textContent || '';
+        item.replaceWith(document.createTextNode(`${checked ? '[x]' : '[ ]'} ${text}\n`));
+      });
+
+      container.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+      container.querySelectorAll('p, div, h1, h2, h3, li, blockquote').forEach((el) => {
+        el.append('\n');
+      });
+
+      return (container.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    els.exportTxtBtn.onclick = () => {
+      const title = els.noteTitleInput.value.trim() || '未命名小日子筆記';
+      const bodyText = htmlToPlainText(els.noteEditor.innerHTML);
+      const grp = state.groups.find((g) => g.id === els.noteGroupSelect.value);
+      const fullText = `${title}\n群組：${grp ? grp.name : '未分類'} | 匯出時間：${new Date().toLocaleString('zh-TW')}\n${'='.repeat(36)}\n\n${bodyText}`;
+
+      const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeFileName = title.replace(/[\\/:*?"<>|]/g, '_');
+      a.href = url;
+      a.download = `${safeFileName}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已下載「${safeFileName}.txt」`, 'success');
+    };
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-mint-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        error: 'bg-red-500 text-white',
+        info: 'bg-gray-800 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal({ title, message, showInput = false, defaultValue = '', confirmText = '確定', isDanger = false }) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('custom-modal');
+        const titleEl = document.getElementById('modal-title');
+        const msgEl = document.getElementById('modal-message');
+        const inputWrap = document.getElementById('modal-input-wrapper');
+        const inputEl = document.getElementById('modal-input');
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        const cancelBtn = document.getElementById('modal-cancel-btn');
+        const closeX = document.getElementById('modal-close-x');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = isDanger
+          ? 'px-4 py-2 text-sm font-medium rounded-xl bg-red-500 hover:bg-red-600 text-white transition'
+          : 'px-4 py-2 text-sm font-medium rounded-xl bg-mint-500 hover:bg-mint-600 text-white transition';
+
+        if (showInput) {
+          inputWrap.classList.remove('hidden');
+          inputEl.value = defaultValue;
+        } else {
+          inputWrap.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        if (showInput) setTimeout(() => inputEl.focus(), 50);
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          confirmBtn.onclick = null;
+          cancelBtn.onclick = null;
+          closeX.onclick = null;
+          inputEl.onkeydown = null;
+          resolve(result);
+        };
+
+        confirmBtn.onclick = () => cleanup(showInput ? inputEl.value.trim() : true);
+        cancelBtn.onclick = () => cleanup(null);
+        closeX.onclick = () => cleanup(null);
+        inputEl.onkeydown = (e) => {
+          if (e.key === 'Enter') cleanup(inputEl.value.trim());
+          if (e.key === 'Escape') cleanup(null);
+        };
+      });
+    }
+
+    // ==========================================
+    // 11. Google Drive API (沿用 Google 登入憑證上傳至 Notepad 目錄)
+    // ==========================================
+    function updateDriveBadgeUI() {
+      if (state.driveAccessToken) {
+        els.driveBadge.className = 'w-2 h-2 rounded-full bg-mint-500';
+      } else {
+        els.driveBadge.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    // 重新透過 Google 彈窗取得最新的 Drive Access Token
+    async function refreshGoogleDriveToken() {
+      if (!auth || !auth.currentUser) return null;
+      try {
+        const provider = createGoogleProvider();
+        const result = await reauthenticateWithPopup(auth.currentUser, provider);
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential && credential.accessToken) {
+          state.driveAccessToken = credential.accessToken;
+          sessionStorage.setItem(STORAGE_KEY_DRIVE_TOKEN, credential.accessToken);
+          updateDriveBadgeUI();
+          return credential.accessToken;
+        }
+      } catch (err) {
+        console.error('重新授權 Google Drive 失敗:', err);
+        if (err.code !== 'auth/popup-closed-by-user') {
+          showToast('Google Drive 授權失敗：' + err.message, 'error');
+        }
+      }
+      return null;
+    }
+
+    els.driveStatusBtn.onclick = async () => {
+      if (state.driveAccessToken) {
+        showToast('Google Drive 已連線（目標資料夾：/Notepad）', 'success');
+      } else {
+        showToast('正在請求 Google Drive 存取權限...', 'info');
+        const token = await refreshGoogleDriveToken();
+        if (token) showToast('Google Drive 已成功授權！', 'success');
+      }
+    };
+
+    els.uploadDriveBtn.onclick = async () => {
+      if (!state.driveAccessToken) {
+        showToast('正在為您授權 Google Drive 存取權限...', 'info');
+        const token = await refreshGoogleDriveToken();
+        if (!token) return;
+      }
+      els.driveFileInput.click();
+    };
+
+    els.driveFileInput.onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      els.driveFileInput.value = '';
+
+      try {
+        els.uploadProgressToast.classList.remove('hidden');
+        els.uploadToastTitle.textContent = `正在上傳：${file.name}`;
+        els.uploadToastSub.textContent = '正在確認 Google Drive /Notepad 目錄...';
+
+        let token = state.driveAccessToken;
+        let folderId;
+        try {
+          folderId = await getOrCreateNotepadFolder(token);
+        } catch (err) {
+          // 若 Token 過期 (401)，自動刷新憑證後重試一次
+          if (err.message.includes('401')) {
+            token = await refreshGoogleDriveToken();
+            if (!token) throw new Error('無法取得有效的 Google Drive 授權');
+            folderId = await getOrCreateNotepadFolder(token);
+          } else {
+            throw err;
+          }
+        }
+
+        els.uploadToastSub.textContent = '正在傳送檔案至 Notepad 資料夾...';
+        const uploadedFile = await uploadFileToDriveFolder(file, folderId, token);
+
+        // 在筆記中插入圖片或附件連結卡片
+        els.noteEditor.focus();
+        if (file.type.startsWith('image/')) {
+          const imgUrl = `https://drive.google.com/uc?export=view&id=${uploadedFile.id}`;
+          const imgHtml = `<p><img src="${imgUrl}" alt="${escapeHtml(file.name)}" /><br><span class="text-xs text-gray-400">📎 已儲存至 Google Drive / Notepad：${escapeHtml(file.name)}</span></p><p><br></p>`;
+          document.execCommand('insertHTML', false, imgHtml);
+        } else {
+          const linkHtml = `<p><a href="${uploadedFile.webViewLink}" target="_blank" rel="noopener" class="drive-attachment-card" contenteditable="false">📄 <span>${escapeHtml(file.name)}</span> <small>(Google Drive / Notepad)</small></a></p><p><br></p>`;
+          document.execCommand('insertHTML', false, linkHtml);
+        }
+
+        triggerAutoSave();
+        showToast(`「${file.name}」已成功上傳至 Notepad 目錄！`, 'success');
+      } catch (err) {
+        console.error('Google Drive 上傳錯誤:', err);
+        showToast('上傳失敗：' + err.message, 'error');
+      } finally {
+        els.uploadProgressToast.classList.add('hidden');
+      }
+    };
+
+    // 檢查或建立根目錄下的 "Notepad" 資料夾
+    async function getOrCreateNotepadFolder(accessToken) {
+      if (state.driveFolderId) return state.driveFolderId;
+
+      const query = encodeURIComponent("name='Notepad' and mimeType='application/vnd.google-apps.folder' and 'root' in parents and trashed=false");
+      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+
+      if (!searchRes.ok) throw new Error(`查詢目錄失敗 (${searchRes.status})`);
+      const searchData = await searchRes.json();
+
+      if (searchData.files && searchData.files.length > 0) {
+        state.driveFolderId = searchData.files[0].id;
+        return state.driveFolderId;
+      }
+
+      // 若不存在則建立 Notepad 目錄
+      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: 'Notepad',
+          mimeType: 'application/vnd.google-apps.folder',
+          parents: ['root']
+        })
+      });
+
+      if (!createRes.ok) throw new Error(`建立 Notepad 目錄失敗 (${createRes.status})`);
+      const folderData = await createRes.json();
+      state.driveFolderId = folderData.id;
+      return state.driveFolderId;
+    }
+
+    // 使用 Multipart 上傳檔案至指定資料夾
+    async function uploadFileToDriveFolder(file, folderId, accessToken) {
+      const metadata = {
+        name: file.name,
+        parents: [folderId]
+      };
+
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', file);
+
+      const uploadRes = await fetch(
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,webContentLink',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form
+        }
+      );
+
+      if (!uploadRes.ok) throw new Error(`檔案傳送失敗 (${uploadRes.status})`);
+      return await uploadRes.json();
+    }
+
+    // ==========================================
+    // 12. 響應式手機版側邊欄與輔助工具
+    // ==========================================
+    function openMobileSidebar() {
+      els.sidebar.classList.remove('-translate-x-full');
+      els.sidebarBackdrop.classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      els.sidebar.classList.add('-translate-x-full');
+      els.sidebarBackdrop.classList.add('hidden');
+    }
+
+    els.mobileMenuBtn.onclick = openMobileSidebar;
+    els.sidebarBackdrop.onclick = closeMobileSidebar;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatRelativeDate(ts) {
+      if (!ts) return '剛剛';
+      const diff = Date.now() - ts;
+      if (diff < 60000) return '剛剛';
+      if (diff < 3600000) return `${Math.floor(diff / 60000)} 分鐘前`;
+      if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小時前`;
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // 啟動應用程式與 Firebase 驗證系統
+    lucide.createIcons();
+    initFirebaseSystem();
+  </script>
+</body>
+</html>
