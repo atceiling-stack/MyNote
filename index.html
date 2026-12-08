@@ -1608,13 +1608,28 @@
       const note = getActiveNote();
       if (!note) return;
 
+      const driveFileIds = extractDriveFileIdsFromHtml(note.content || '');
+      const attachmentWarning = driveFileIds.length > 0
+        ? `（此筆記包含 ${driveFileIds.length} 個 Google Drive 附件，刪除時也會一併從雲端硬碟移除）`
+        : '';
+
       const confirmed = await openModal({
         title: '刪除筆記',
-        message: `確定要永久刪除「${note.title || '無標題筆記'}」嗎？此動作無法復原。`,
+        message: `確定要永久刪除「${note.title || '無標題筆記'}」嗎？此動作無法復原。${attachmentWarning}`,
         confirmText: '確定刪除',
         isDanger: true
       });
       if (!confirmed) return;
+
+      // 若筆記內有 Google Drive 附件，一併刪除雲端硬碟上的檔案
+      let deletedDriveCount = 0;
+      let failedDriveCount = 0;
+      if (driveFileIds.length > 0) {
+        showToast(`正在同步刪除 ${driveFileIds.length} 個 Google Drive 附件...`, 'info');
+        const driveResult = await deleteDriveFilesByIds(driveFileIds);
+        deletedDriveCount = driveResult.deletedCount;
+        failedDriveCount = driveResult.failedCount;
+      }
 
       const deletedId = note.id;
       state.notes = state.notes.filter((n) => n.id !== deletedId);
@@ -1625,7 +1640,14 @@
       renderGroups();
       renderNotesList();
       loadActiveNoteIntoEditor();
-      showToast('已刪除筆記', 'info');
+
+      if (failedDriveCount > 0) {
+        showToast(`已刪除筆記（Drive 附件刪除 ${deletedDriveCount} 個，${failedDriveCount} 個未成功）`, 'warning');
+      } else if (deletedDriveCount > 0) {
+        showToast(`已刪除筆記及 ${deletedDriveCount} 個 Google Drive 附件`, 'success');
+      } else {
+        showToast('已刪除筆記', 'info');
+      }
     };
 
     els.noteGroupSelect.onchange = async () => {
@@ -2240,6 +2262,93 @@
           }
         });
       });
+    }
+
+    // 從筆記 HTML 內容中擷取所有 Google Drive 檔案 ID（支援新版卡片、圖片與舊版連結）
+    function extractDriveFileIdsFromHtml(htmlContent) {
+      const ids = new Set();
+      if (!htmlContent) return [];
+
+      const container = document.createElement('div');
+      container.innerHTML = htmlContent;
+
+      // 1. 檢查 data-drive-id 與 data-drive-download-id 屬性
+      container.querySelectorAll('[data-drive-id]').forEach((el) => {
+        const id = el.getAttribute('data-drive-id');
+        if (id) ids.add(id.trim());
+      });
+      container.querySelectorAll('[data-drive-download-id]').forEach((el) => {
+        const id = el.getAttribute('data-drive-download-id');
+        if (id) ids.add(id.trim());
+      });
+
+      // 2. 檢查圖片 src 與超連結 href 中的 Google Drive / Googleusercontent 檔案 ID
+      container.querySelectorAll('img[src], a[href]').forEach((el) => {
+        const url = el.getAttribute('src') || el.getAttribute('href') || '';
+        if (!url.includes('drive.google.com') && !url.includes('googleusercontent.com')) return;
+        const match =
+          url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+          url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+          url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          ids.add(match[1]);
+        }
+      });
+
+      return Array.from(ids);
+    }
+
+    // 呼叫 Google Drive API 刪除指定的檔案清單
+    async function deleteDriveFilesByIds(fileIds) {
+      let deletedCount = 0;
+      let failedCount = 0;
+      if (!fileIds || fileIds.length === 0) return { deletedCount, failedCount };
+
+      let token = state.driveAccessToken;
+      if (!token) {
+        token = await refreshGoogleDriveToken();
+      }
+      if (!token) {
+        return { deletedCount: 0, failedCount: fileIds.length };
+      }
+
+      for (const fileId of fileIds) {
+        try {
+          let res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` }
+          });
+
+          // 若 Token 過期 (401)，自動刷新後重試一次
+          if (res.status === 401) {
+            const refreshed = await refreshGoogleDriveToken();
+            if (refreshed) {
+              token = refreshed;
+              res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` }
+              });
+            }
+          }
+
+          // 204 No Content / 200 OK 代表刪除成功；404 代表檔案已不存在於 Drive
+          if (res.ok || res.status === 204 || res.status === 404) {
+            deletedCount++;
+            if (driveBlobCache.has(fileId)) {
+              URL.revokeObjectURL(driveBlobCache.get(fileId));
+              driveBlobCache.delete(fileId);
+            }
+          } else {
+            console.warn(`刪除 Drive 檔案 (${fileId}) 失敗:`, res.status);
+            failedCount++;
+          }
+        } catch (err) {
+          console.error(`刪除 Drive 檔案 (${fileId}) 發生例外:`, err);
+          failedCount++;
+        }
+      }
+
+      return { deletedCount, failedCount };
     }
 
     // 檢查或建立根目錄下的 "Notepad" 資料夾
