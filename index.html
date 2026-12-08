@@ -644,6 +644,28 @@
           <ol class="list-decimal pl-4 space-y-1">
             <li>在 <strong>Authentication → Sign-in method</strong> 啟用 <strong>Google</strong> 登入，並在 <strong>Settings → Authorized domains</strong> 加入您的網站網域（例如 <code>localhost</code> 或 <code>username.github.io</code>）。</li>
             <li>在 <strong>Realtime Database</strong> 建立資料庫，並確認 <code class="px-1 bg-white rounded">databaseURL</code> 已包含於上方設定中。</li>
+            <li>在 <strong>Realtime Database → 規則 (Rules)</strong> 貼上以下安全規則並點擊「發佈」，即可解決 <code>PERMISSION_DENIED</code>：</li>
+          </ol>
+          <div class="mt-2 relative">
+            <pre id="rtdb-rules-snippet" class="p-2.5 rounded-xl bg-gray-800 text-mint-200 text-[10px] font-mono overflow-x-auto leading-normal">{
+  "rules": {
+    "artifacts": {
+      "$appId": {
+        "users": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}</pre>
+            <button type="button" id="copy-rtdb-rules-btn" class="absolute top-2 right-2 px-2 py-1 rounded-lg bg-mint-500 hover:bg-mint-600 text-white text-[10px] font-medium transition">
+              複製規則
+            </button>
+          </div>
+          <ol start="4" class="list-decimal pl-4 space-y-1 pt-1">
             <li>在 <strong>Google Cloud Console</strong> 啟用 <strong>Google Drive API</strong>，即可自動將筆記附件存進 Drive 的 <code>Notepad</code> 資料夾。</li>
           </ol>
         </div>
@@ -694,7 +716,7 @@
     const EMBEDDED_FIREBASE_CONFIG = {
 	  apiKey: "AIzaSyDkQr1NEZAtXaEHFFWy9o3_7wzNqo9trg4",
 	  authDomain: "mynote-f94fb.firebaseapp.com",
-      databaseURL: "https://mynote-f94fb-default-rtdb.firebaseio.com",
+	  databaseURL: "https://mynote-f94fb-default-rtdb.firebaseio.com",
 	  projectId: "mynote-f94fb",
 	  storageBucket: "mynote-f94fb.firebasestorage.app",
 	  messagingSenderId: "919133916803",
@@ -702,9 +724,17 @@
 	  measurementId: "G-EMTL4R5SDC"
     };
     */
+	
+	
 
     const STORAGE_KEY_FB_CONFIG = 'little_days_firebase_config_v1';
     const STORAGE_KEY_DRIVE_TOKEN = 'little_days_drive_token_v1';
+    const APP_ID = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'little-days-notepad';
+
+    // 取得目前使用者的 Realtime Database 基礎路徑 (符合標準隔離規範)
+    function getUserBasePath(uid) {
+      return `artifacts/${APP_ID}/users/${uid}`;
+    }
 
     // ==========================================
     // 1. 全域狀態與預設新用戶歡迎資料
@@ -1028,8 +1058,9 @@
 
     // 即時監聽 Firebase Realtime Database
     function subscribeRealtimeDatabase(uid) {
-      groupsRef = ref(rtdb, `users/${uid}/groups`);
-      notesRef = ref(rtdb, `users/${uid}/notes`);
+      const basePath = getUserBasePath(uid);
+      groupsRef = ref(rtdb, `${basePath}/groups`);
+      notesRef = ref(rtdb, `${basePath}/notes`);
 
       let groupsLoaded = false;
       let notesLoaded = false;
@@ -1039,14 +1070,18 @@
         isInitialSeedDone = true;
 
         if (state.groups.length === 0 && state.notes.length === 0) {
-          const updates = {};
-          DEFAULT_GROUPS.forEach((g) => {
-            updates[`users/${uid}/groups/${g.id}`] = g;
-          });
-          buildDefaultNotes().forEach((n) => {
-            updates[`users/${uid}/notes/${n.id}`] = n;
-          });
-          await update(ref(rtdb), updates);
+          try {
+            const updates = {};
+            DEFAULT_GROUPS.forEach((g) => {
+              updates[`${basePath}/groups/${g.id}`] = g;
+            });
+            buildDefaultNotes().forEach((n) => {
+              updates[`${basePath}/notes/${n.id}`] = n;
+            });
+            await update(ref(rtdb), updates);
+          } catch (err) {
+            handleDatabasePermissionError(err, '初始化預設筆記');
+          }
         }
       };
 
@@ -1063,7 +1098,7 @@
         renderGroupSelect();
       }, (err) => {
         console.error('Realtime Database 讀取群組錯誤:', err);
-        showToast('讀取群組失敗，請確認 Realtime Database 權限規則', 'error');
+        handleDatabasePermissionError(err, '讀取群組');
       });
 
       onValue(notesRef, (snapshot) => {
@@ -1086,45 +1121,74 @@
         }
       }, (err) => {
         console.error('Realtime Database 讀取筆記錯誤:', err);
-        showToast('讀取筆記失敗：' + err.message, 'error');
+        handleDatabasePermissionError(err, '讀取筆記');
       });
     }
 
+    // 統一處理 Realtime Database PERMISSION_DENIED 權限不足提示
+    let hasShownPermissionModal = false;
+    function handleDatabasePermissionError(err, actionLabel) {
+      const msg = String(err?.message || err || '');
+      if (msg.toUpperCase().includes('PERMISSION_DENIED') || msg.toUpperCase().includes('PERMISSION DENIED')) {
+        showToast(`${actionLabel}失敗：資料庫權限不足 (PERMISSION_DENIED)`, 'error');
+        if (!hasShownPermissionModal) {
+          hasShownPermissionModal = true;
+          openFirebaseSetupModal();
+        }
+      } else {
+        showToast(`${actionLabel}失敗：${msg}`, 'error');
+      }
+    }
+
     async function saveGroupToCloud(group) {
-      if (!rtdb || !state.user) return;
+      if (!rtdb || !state.user) return false;
       try {
-        await set(ref(rtdb, `users/${state.user.uid}/groups/${group.id}`), group);
+        const basePath = getUserBasePath(state.user.uid);
+        await set(ref(rtdb, `${basePath}/groups/${group.id}`), group);
+        return true;
       } catch (e) {
         console.error('儲存群組失敗:', e);
-        showToast('儲存群組失敗：' + e.message, 'error');
+        handleDatabasePermissionError(e, '儲存群組');
+        return false;
       }
     }
 
     async function deleteGroupFromCloud(groupId) {
-      if (!rtdb || !state.user) return;
+      if (!rtdb || !state.user) return false;
       try {
-        await remove(ref(rtdb, `users/${state.user.uid}/groups/${groupId}`));
+        const basePath = getUserBasePath(state.user.uid);
+        await remove(ref(rtdb, `${basePath}/groups/${groupId}`));
+        return true;
       } catch (e) {
         console.error('刪除群組失敗:', e);
+        handleDatabasePermissionError(e, '刪除群組');
+        return false;
       }
     }
 
     async function saveNoteToCloud(note) {
-      if (!rtdb || !state.user) return;
+      if (!rtdb || !state.user) return false;
       try {
-        await set(ref(rtdb, `users/${state.user.uid}/notes/${note.id}`), note);
+        const basePath = getUserBasePath(state.user.uid);
+        await set(ref(rtdb, `${basePath}/notes/${note.id}`), note);
+        return true;
       } catch (e) {
         console.error('儲存筆記失敗:', e);
-        showToast('雲端儲存失敗：' + e.message, 'error');
+        handleDatabasePermissionError(e, '雲端儲存');
+        return false;
       }
     }
 
     async function deleteNoteFromCloud(noteId) {
-      if (!rtdb || !state.user) return;
+      if (!rtdb || !state.user) return false;
       try {
-        await remove(ref(rtdb, `users/${state.user.uid}/notes/${noteId}`));
+        const basePath = getUserBasePath(state.user.uid);
+        await remove(ref(rtdb, `${basePath}/notes/${noteId}`));
+        return true;
       } catch (e) {
         console.error('刪除筆記失敗:', e);
+        handleDatabasePermissionError(e, '刪除筆記');
+        return false;
       }
     }
 
@@ -1133,6 +1197,21 @@
       const currentConfig = getStoredFirebaseConfig();
       els.firebaseConfigTextarea.value = currentConfig ? JSON.stringify(currentConfig, null, 2) : '';
       els.firebaseSetupModal.classList.remove('hidden');
+    }
+
+    // 一鍵複製 Realtime Database 安全規則
+    const copyRtdbRulesBtn = document.getElementById('copy-rtdb-rules-btn');
+    if (copyRtdbRulesBtn) {
+      copyRtdbRulesBtn.onclick = () => {
+        const rulesText = document.getElementById('rtdb-rules-snippet').textContent;
+        const tempTextarea = document.createElement('textarea');
+        tempTextarea.value = rulesText;
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempTextarea);
+        showToast('已複製 Realtime Database 安全規則！請貼至 Firebase Console', 'success');
+      };
     }
 
     els.openFirebaseSetupBtn.onclick = openFirebaseSetupModal;
@@ -1257,9 +1336,13 @@
         name,
         order: state.groups.length
       };
-      state.groups.push(newGroup);
+      const savedOk = await saveGroupToCloud(newGroup);
+      if (!savedOk) return;
+
+      if (!state.groups.some((g) => g.id === newGroup.id)) {
+        state.groups.push(newGroup);
+      }
       state.activeGroupId = newGroup.id;
-      await saveGroupToCloud(newGroup);
       renderGroups();
       renderGroupSelect();
       renderNotesList();
