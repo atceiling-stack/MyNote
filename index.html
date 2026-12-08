@@ -167,23 +167,63 @@
       font-weight: 600;
     }
 
-    /* 檔案附件卡片 */
+    /* 檔案與圖片附件卡片 */
     .drive-attachment-card {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.6rem;
       background-color: #F2FAF6;
       border: 1px solid #C3E8D6;
-      padding: 0.5rem 0.85rem;
+      padding: 0.55rem 0.85rem;
       border-radius: 0.75rem;
       margin: 0.4rem 0;
-      text-decoration: none !important;
-      color: #26694D !important;
+      color: #26694D;
       transition: all 0.2s ease;
     }
     .drive-attachment-card:hover {
       background-color: #E2F4EB;
-      transform: translateY(-1px);
+    }
+    .drive-action-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none !important;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .drive-action-view {
+      background-color: #FFFFFF;
+      color: #2E835F !important;
+      border: 1px solid #98D5B8;
+    }
+    .drive-action-view:hover {
+      background-color: #E2F4EB;
+    }
+    .drive-action-download {
+      background-color: #3FA378;
+      color: #FFFFFF !important;
+      border: 1px solid #3FA378;
+    }
+    .drive-action-download:hover {
+      background-color: #2E835F;
+    }
+    .drive-image-wrapper {
+      display: inline-block;
+      max-width: 100%;
+      background-color: #F9F6F0;
+      border: 1px solid #C3E8D6;
+      border-radius: 0.9rem;
+      padding: 0.6rem;
+      margin: 0.5rem 0;
+    }
+    .drive-image-wrapper img {
+      margin: 0 0 0.5rem 0 !important;
+      display: block;
     }
 
     /* 工具列按鈕啟用狀態 */
@@ -1018,6 +1058,7 @@
 
       // 訂閱該使用者專屬的 Realtime Database 節點: users/{uid}/groups 與 users/{uid}/notes
       subscribeRealtimeDatabase(user.uid);
+      setTimeout(() => hydrateDriveAttachments(), 500);
     }
 
     // 登出：清除監聽器並回到登入閘門
@@ -1512,6 +1553,7 @@
       updatePinButtonUI(Boolean(note.pinned));
       updateWordCount();
       bindTodoCheckboxes();
+      hydrateDriveAttachments();
     }
 
     function updatePinButtonUI(isPinned) {
@@ -1660,10 +1702,16 @@
         state.activeNoteId = note.id;
       }
 
-      // 儲存前移除暫時性的尋找高亮標籤
+      // 儲存前移除暫時性的尋找高亮標籤與本地 blob 暫存網址
       const cleanClone = els.noteEditor.cloneNode(true);
       cleanClone.querySelectorAll('mark.find-highlight').forEach((mark) => {
         mark.replaceWith(document.createTextNode(mark.textContent));
+      });
+      cleanClone.querySelectorAll('img[data-drive-id]').forEach((img) => {
+        const driveId = img.getAttribute('data-drive-id');
+        if (driveId) {
+          img.setAttribute('src', `https://lh3.googleusercontent.com/d/${driveId}=w1600`);
+        }
       });
 
       note.title = els.noteTitleInput.value;
@@ -2073,18 +2121,38 @@
 
         els.uploadToastSub.textContent = '正在傳送檔案至 Notepad 資料夾...';
         const uploadedFile = await uploadFileToDriveFolder(file, folderId, token);
+        const viewUrl = uploadedFile.webViewLink || `https://drive.google.com/file/d/${uploadedFile.id}/view`;
+        const downloadUrl = uploadedFile.webContentLink || `https://drive.google.com/uc?export=download&id=${uploadedFile.id}`;
 
-        // 在筆記中插入圖片或附件連結卡片
+        // 在筆記中插入圖片或附件連結卡片（含預覽與下載超連結）
         els.noteEditor.focus();
         if (file.type.startsWith('image/')) {
-          const imgUrl = `https://drive.google.com/uc?export=view&id=${uploadedFile.id}`;
-          const imgHtml = `<p><img src="${imgUrl}" alt="${escapeHtml(file.name)}" /><br><span class="text-xs text-gray-400">📎 已儲存至 Google Drive / Notepad：${escapeHtml(file.name)}</span></p><p><br></p>`;
+          const localBlobUrl = URL.createObjectURL(file);
+          const imgHtml = `
+            <div class="drive-image-wrapper" contenteditable="false" data-drive-id="${uploadedFile.id}">
+              <img src="${localBlobUrl}" data-drive-id="${uploadedFile.id}" alt="${escapeHtml(file.name)}" />
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                <span class="truncate max-w-[220px]">🖼️ ${escapeHtml(file.name)}</span>
+                <div class="flex items-center gap-1.5">
+                  <a href="${viewUrl}" target="_blank" rel="noopener" class="drive-action-link drive-action-view">開啟預覽</a>
+                  <a href="${downloadUrl}" download="${escapeHtml(file.name)}" data-drive-download-id="${uploadedFile.id}" data-drive-filename="${escapeHtml(file.name)}" class="drive-action-link drive-action-download">⬇ 下載圖片</a>
+                </div>
+              </div>
+            </div><p><br></p>`;
           document.execCommand('insertHTML', false, imgHtml);
         } else {
-          const linkHtml = `<p><a href="${uploadedFile.webViewLink}" target="_blank" rel="noopener" class="drive-attachment-card" contenteditable="false">📄 <span>${escapeHtml(file.name)}</span> <small>(Google Drive / Notepad)</small></a></p><p><br></p>`;
+          const linkHtml = `
+            <div class="drive-attachment-card" contenteditable="false" data-drive-id="${uploadedFile.id}">
+              <span>📄 <strong>${escapeHtml(file.name)}</strong> <small class="text-gray-500">(Notepad)</small></span>
+              <div class="flex items-center gap-1.5">
+                <a href="${viewUrl}" target="_blank" rel="noopener" class="drive-action-link drive-action-view">線上檢視</a>
+                <a href="${downloadUrl}" download="${escapeHtml(file.name)}" data-drive-download-id="${uploadedFile.id}" data-drive-filename="${escapeHtml(file.name)}" class="drive-action-link drive-action-download">⬇ 下載檔案</a>
+              </div>
+            </div><p><br></p>`;
           document.execCommand('insertHTML', false, linkHtml);
         }
 
+        hydrateDriveAttachments();
         triggerAutoSave();
         showToast(`「${file.name}」已成功上傳至 Notepad 目錄！`, 'success');
       } catch (err) {
@@ -2094,6 +2162,85 @@
         els.uploadProgressToast.classList.add('hidden');
       }
     };
+
+    // 透過 Google Drive API 以授權 Token 載入私人圖片並綁定直接下載按鈕
+    const driveBlobCache = new Map();
+
+    async function fetchDriveFileBlob(fileId) {
+      if (driveBlobCache.has(fileId)) return driveBlobCache.get(fileId);
+      let token = state.driveAccessToken;
+      if (!token) {
+        token = await refreshGoogleDriveToken();
+      }
+      if (!token) throw new Error('請先點擊右上角 Drive 按鈕完成授權');
+
+      let res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.status === 401) {
+        token = await refreshGoogleDriveToken();
+        if (!token) throw new Error('Google Drive 授權已過期');
+        res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+
+      if (!res.ok) throw new Error(`讀取檔案失敗 (${res.status})`);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      driveBlobCache.set(fileId, objectUrl);
+      return objectUrl;
+    }
+
+    function hydrateDriveAttachments() {
+      // 1. 修正舊版或跨裝置載入的 Google Drive 圖片破圖問題
+      els.noteEditor.querySelectorAll('img').forEach(async (img) => {
+        let driveId = img.getAttribute('data-drive-id');
+        if (!driveId) {
+          const src = img.getAttribute('src') || '';
+          const match = src.match(/[?&]id=([^&]+)/) || src.match(/\/d\/([^/=]+)/);
+          if (match && (src.includes('drive.google.com') || src.includes('googleusercontent.com'))) {
+            driveId = match[1];
+            img.setAttribute('data-drive-id', driveId);
+          }
+        }
+        if (driveId && !img.src.startsWith('blob:')) {
+          try {
+            const blobUrl = await fetchDriveFileBlob(driveId);
+            img.src = blobUrl;
+          } catch (err) {
+            console.warn('透過 API 載入 Drive 圖片失敗，保留預設網址:', err);
+          }
+        }
+      });
+
+      // 2. 綁定附件下載超連結（支援直接透過 Drive API 下載私人檔案，不受第三方 Cookie 限制）
+      els.noteEditor.querySelectorAll('a[data-drive-download-id]').forEach((link) => {
+        if (link.dataset.boundDownload) return;
+        link.dataset.boundDownload = 'true';
+        link.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const fileId = link.getAttribute('data-drive-download-id');
+          const fileName = link.getAttribute('data-drive-filename') || 'download';
+          try {
+            showToast(`正在準備下載「${fileName}」...`, 'info');
+            const blobUrl = await fetchDriveFileBlob(fileId);
+            const tempA = document.createElement('a');
+            tempA.href = blobUrl;
+            tempA.download = fileName;
+            document.body.appendChild(tempA);
+            tempA.click();
+            document.body.removeChild(tempA);
+            showToast(`已開始下載「${fileName}」`, 'success');
+          } catch (err) {
+            // 若未授權則退回開啟 Google Drive 原生下載連結
+            window.open(link.href, '_blank', 'noopener');
+          }
+        });
+      });
+    }
 
     // 檢查或建立根目錄下的 "Notepad" 資料夾
     async function getOrCreateNotepadFolder(accessToken) {
