@@ -662,11 +662,38 @@
       </div>
 
       <div class="space-y-3 mb-4">
+        <!-- 已儲存的多組設定檔切換列 -->
+        <div class="p-3 rounded-2xl bg-cream-100/80 border border-mint-200/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="firebase-profile-select" class="text-xs font-bold text-mint-800 flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              已儲存的設定檔清單（小日子筆記專屬綁定）
+            </label>
+            <button type="button" id="firebase-new-profile-btn" class="text-[11px] font-semibold text-mint-700 hover:text-mint-800 bg-white hover:bg-mint-50 px-2.5 py-1 rounded-lg border border-mint-200 transition">
+              + 新增一組設定檔
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="firebase-profile-select" class="flex-1 px-3 py-2 text-xs font-medium bg-white border border-mint-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-mint-400">
+              <option value="">（尚未建立任何設定檔）</option>
+            </select>
+            <button type="button" id="firebase-delete-profile-btn" class="px-2.5 py-2 text-xs font-medium rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-200 transition" title="刪除此設定檔">
+              刪除這組
+            </button>
+          </div>
+          <div>
+            <label for="firebase-profile-name-input" class="block text-[11px] font-semibold text-gray-600 mb-1">
+              設定檔別名（方便區分不同應用程式，例如：小日子筆記、記帳本、單字卡）
+            </label>
+            <input id="firebase-profile-name-input" type="text" placeholder="例如：小日子筆記 (mynote-f94fb)" class="w-full px-3 py-2 text-xs bg-white border border-mint-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-mint-400" />
+          </div>
+        </div>
+
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1">
             貼上 Firebase Config (JSON 格式或 firebaseConfig 物件)
           </label>
-          <textarea id="firebase-config-textarea" rows="7" placeholder='{
+          <textarea id="firebase-config-textarea" rows="6" placeholder='{
   "apiKey": "AIzaSy...",
   "authDomain": "your-project.firebaseapp.com",
   "databaseURL": "https://your-project-default-rtdb.firebaseio.com",
@@ -713,7 +740,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <button id="firebase-clear-config-btn" class="px-3.5 py-2 text-xs font-medium rounded-xl text-red-600 hover:bg-red-50 transition">
-          清除已儲存設定
+          清除全部設定檔
         </button>
         <div class="flex items-center gap-2">
           <button id="firebase-cancel-setup-btn" class="px-4 py-2 text-xs font-medium rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition">取消</button>
@@ -767,8 +794,14 @@
 	
 	
 
-    const STORAGE_KEY_FB_CONFIG = 'little_days_firebase_config_v1';
-    const STORAGE_KEY_DRIVE_TOKEN = 'little_days_drive_token_v1';
+    // 共用多組 Firebase Config 儲存庫（可跨同網域多支應用程式共享清單）
+    const STORAGE_KEY_FB_PROFILES = 'little_days_firebase_profiles_v1';
+    // 舊版單一設定鍵名（自動相容遷移用）
+    const STORAGE_KEY_FB_CONFIG_LEGACY = 'little_days_firebase_config_v1';
+    // 本程式專屬綁定的 Profile ID（確保開啟「小日子筆記」時永遠自動取用專屬設定檔，不被其他程式覆蓋）
+    const APP_SIGNATURE = 'little_days_notepad';
+    const STORAGE_KEY_APP_ACTIVE_PROFILE = `${APP_SIGNATURE}_active_profile_id_v1`;
+    const STORAGE_KEY_DRIVE_TOKEN = `${APP_SIGNATURE}_drive_token_v1`;
     const APP_ID = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'little-days-notepad';
 
     // 取得目前使用者的 Realtime Database 基礎路徑 (符合標準隔離規範)
@@ -847,6 +880,10 @@
       firebaseSaveConfigBtn: document.getElementById('firebase-save-config-btn'),
       firebaseClearConfigBtn: document.getElementById('firebase-clear-config-btn'),
       firebaseConfigTextarea: document.getElementById('firebase-config-textarea'),
+      firebaseProfileSelect: document.getElementById('firebase-profile-select'),
+      firebaseProfileNameInput: document.getElementById('firebase-profile-name-input'),
+      firebaseNewProfileBtn: document.getElementById('firebase-new-profile-btn'),
+      firebaseDeleteProfileBtn: document.getElementById('firebase-delete-profile-btn'),
 
       // 頂部使用者資訊與登出
       userAvatar: document.getElementById('user-avatar'),
@@ -908,26 +945,108 @@
     };
 
     // ==========================================
-    // 4. Firebase 初始化、Google 登入與 Realtime Database 同步
+    // 4. Firebase 多組 Config 管理、初始化、Google 登入與 Realtime Database 同步
     // ==========================================
+    function loadFirebaseProfiles() {
+      let profiles = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_FB_PROFILES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) profiles = parsed;
+        }
+      } catch (e) {
+        console.warn('讀取多組 Firebase 設定檔失敗:', e);
+      }
+
+      // 相容舊版單一設定：若尚未建立多組清單但有舊資料，自動升級遷移進清單
+      if (profiles.length === 0) {
+        try {
+          const legacyRaw = localStorage.getItem(STORAGE_KEY_FB_CONFIG_LEGACY);
+          if (legacyRaw) {
+            const legacyCfg = JSON.parse(legacyRaw);
+            if (legacyCfg && legacyCfg.apiKey) {
+              const migrated = {
+                id: 'profile-' + (legacyCfg.projectId || Date.now()),
+                name: `小日子筆記 (${legacyCfg.projectId || '預設專案'})`,
+                appTag: APP_SIGNATURE,
+                config: legacyCfg,
+                updatedAt: Date.now()
+              };
+              profiles.push(migrated);
+              saveFirebaseProfiles(profiles);
+              localStorage.setItem(STORAGE_KEY_APP_ACTIVE_PROFILE, migrated.id);
+            }
+          }
+        } catch (e) {
+          console.warn('遷移舊版 Firebase 設定失敗:', e);
+        }
+      }
+      return profiles;
+    }
+
+    function saveFirebaseProfiles(profiles) {
+      localStorage.setItem(STORAGE_KEY_FB_PROFILES, JSON.stringify(profiles));
+    }
+
+    // 智慧挑選「小日子筆記」啟動時應取用的正確 Config
+    function resolveActiveFirebaseProfile() {
+      const profiles = loadFirebaseProfiles();
+      if (profiles.length === 0) return null;
+
+      // 1. 優先取用本程式專屬綁定的 Profile ID
+      const boundProfileId = localStorage.getItem(STORAGE_KEY_APP_ACTIVE_PROFILE);
+      if (boundProfileId) {
+        const matchedById = profiles.find((p) => p.id === boundProfileId);
+        if (matchedById && matchedById.config?.apiKey) return matchedById;
+      }
+
+      // 2. 若尚未綁定 ID，自動比對標記為「小日子筆記」或名稱/專案含 note / notepad 的設定檔
+      const matchedByApp = profiles.find(
+        (p) =>
+          p.appTag === APP_SIGNATURE ||
+          /小日子筆記|notepad|mynote/i.test(`${p.name || ''} ${p.config?.projectId || ''}`)
+      );
+      if (matchedByApp && matchedByApp.config?.apiKey) {
+        localStorage.setItem(STORAGE_KEY_APP_ACTIVE_PROFILE, matchedByApp.id);
+        return matchedByApp;
+      }
+
+      // 3. 若只有一組設定檔，直接使用並自動綁定給本程式
+      if (profiles.length === 1 && profiles[0].config?.apiKey) {
+        localStorage.setItem(STORAGE_KEY_APP_ACTIVE_PROFILE, profiles[0].id);
+        return profiles[0];
+      }
+
+      return null;
+    }
+
+    let activeProfileLabel = '';
+
     function getStoredFirebaseConfig() {
       if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        activeProfileLabel = '內建預設設定';
         return EMBEDDED_FIREBASE_CONFIG;
       }
       try {
         if (typeof __firebase_config !== 'undefined' && __firebase_config) {
           const parsed = JSON.parse(__firebase_config);
-          if (parsed && parsed.apiKey) return parsed;
+          if (parsed && parsed.apiKey) {
+            activeProfileLabel = '環境預設設定';
+            return parsed;
+          }
         }
       } catch (e) {
         console.warn('解析環境 __firebase_config 失敗:', e);
       }
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
-        if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.warn('讀取本機 Firebase 設定失敗:', e);
+
+      const activeProfile = resolveActiveFirebaseProfile();
+      if (activeProfile && activeProfile.config) {
+        activeProfileLabel = activeProfile.name || activeProfile.config.projectId || '已選取設定檔';
+        return activeProfile.config;
       }
+
+      activeProfileLabel = '';
       return null;
     }
 
@@ -951,12 +1070,17 @@
 
     async function initFirebaseSystem() {
       const config = getStoredFirebaseConfig();
+      const allProfiles = loadFirebaseProfiles();
       if (!config || !config.apiKey || !config.databaseURL) {
         state.firebaseReady = false;
         els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-amber-400';
-        els.firebaseConfigStatusText.textContent = config && !config.databaseURL
-          ? '設定缺少 databaseURL，請點擊下方補充設定'
-          : '尚未設定 Firebase 專案，請點擊下方「Firebase 連線設定」';
+        if (allProfiles.length > 0 && !config) {
+          els.firebaseConfigStatusText.textContent = `瀏覽器已存有 ${allProfiles.length} 組設定檔，請點擊下方選擇「小日子筆記」要使用的設定`;
+        } else {
+          els.firebaseConfigStatusText.textContent = config && !config.databaseURL
+            ? '設定缺少 databaseURL，請點擊下方補充設定'
+            : '尚未設定 Firebase 專案，請點擊下方「Firebase 連線設定」';
+        }
         return;
       }
 
@@ -972,7 +1096,8 @@
         state.firebaseReady = true;
 
         els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-mint-500';
-        els.firebaseConfigStatusText.textContent = `已連線專案：${config.projectId || 'Firebase Ready'}`;
+        const profileBadge = activeProfileLabel ? `【${activeProfileLabel}】` : '';
+        els.firebaseConfigStatusText.textContent = `已連線${profileBadge}：${config.projectId || 'Firebase Ready'}`;
 
         // 監聽 Google 登入狀態變化
         onAuthStateChanged(auth, (user) => {
@@ -1233,12 +1358,126 @@
       }
     }
 
-    // Firebase 設定 Modal 事件
-    function openFirebaseSetupModal() {
-      const currentConfig = getStoredFirebaseConfig();
-      els.firebaseConfigTextarea.value = currentConfig ? JSON.stringify(currentConfig, null, 2) : '';
-      els.firebaseSetupModal.classList.remove('hidden');
+    // Firebase 多組設定檔 Modal 事件
+    let editingProfileId = null;
+
+    function renderFirebaseProfilesDropdown(selectedId = null) {
+      const profiles = loadFirebaseProfiles();
+      if (profiles.length === 0) {
+        els.firebaseProfileSelect.innerHTML = '<option value="">（尚未建立任何設定檔，請於下方貼上新增）</option>';
+        els.firebaseDeleteProfileBtn.disabled = true;
+        els.firebaseDeleteProfileBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        return;
+      }
+
+      els.firebaseDeleteProfileBtn.disabled = false;
+      els.firebaseDeleteProfileBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+      const boundId = localStorage.getItem(STORAGE_KEY_APP_ACTIVE_PROFILE);
+      let html = profiles
+        .map((p) => {
+          const isBound = p.id === boundId;
+          const proj = p.config?.projectId ? ` [${p.config.projectId}]` : '';
+          const tag = isBound ? ' ★ 目前小日子筆記使用中' : '';
+          return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${escapeHtml(proj)}${tag}</option>`;
+        })
+        .join('');
+      html += '<option value="__NEW__">＋ 新增另一組新的 Firebase 設定檔...</option>';
+      els.firebaseProfileSelect.innerHTML = html;
+
+      if (selectedId && profiles.some((p) => p.id === selectedId)) {
+        els.firebaseProfileSelect.value = selectedId;
+      } else if (boundId && profiles.some((p) => p.id === boundId)) {
+        els.firebaseProfileSelect.value = boundId;
+      } else {
+        els.firebaseProfileSelect.value = profiles[0].id;
+      }
     }
+
+    function populateProfileForm(profileId) {
+      const profiles = loadFirebaseProfiles();
+      const target = profiles.find((p) => p.id === profileId);
+      if (target) {
+        editingProfileId = target.id;
+        els.firebaseProfileNameInput.value = target.name || '';
+        els.firebaseConfigTextarea.value = JSON.stringify(target.config, null, 2);
+      } else {
+        editingProfileId = null;
+        els.firebaseProfileNameInput.value = '';
+        els.firebaseConfigTextarea.value = '';
+      }
+    }
+
+    function openFirebaseSetupModal() {
+      const activeProfile = resolveActiveFirebaseProfile();
+      renderFirebaseProfilesDropdown(activeProfile?.id || null);
+
+      if (activeProfile) {
+        populateProfileForm(activeProfile.id);
+      } else {
+        const profiles = loadFirebaseProfiles();
+        if (profiles.length > 0) {
+          populateProfileForm(profiles[0].id);
+        } else {
+          const currentConfig = getStoredFirebaseConfig();
+          editingProfileId = null;
+          els.firebaseProfileNameInput.value = currentConfig ? `小日子筆記 (${currentConfig.projectId || '預設'})` : '小日子筆記';
+          els.firebaseConfigTextarea.value = currentConfig ? JSON.stringify(currentConfig, null, 2) : '';
+        }
+      }
+      els.firebaseSetupModal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    els.firebaseProfileSelect.onchange = () => {
+      const val = els.firebaseProfileSelect.value;
+      if (val === '__NEW__') {
+        editingProfileId = null;
+        els.firebaseProfileNameInput.value = '';
+        els.firebaseConfigTextarea.value = '';
+        els.firebaseProfileNameInput.focus();
+      } else {
+        populateProfileForm(val);
+      }
+    };
+
+    els.firebaseNewProfileBtn.onclick = () => {
+      editingProfileId = null;
+      if (els.firebaseProfileSelect.querySelector('option[value="__NEW__"]')) {
+        els.firebaseProfileSelect.value = '__NEW__';
+      }
+      els.firebaseProfileNameInput.value = '';
+      els.firebaseConfigTextarea.value = '';
+      els.firebaseProfileNameInput.focus();
+      showToast('請輸入新設定檔別名並貼上 Firebase Config', 'info');
+    };
+
+    els.firebaseDeleteProfileBtn.onclick = async () => {
+      const targetId = els.firebaseProfileSelect.value;
+      if (!targetId || targetId === '__NEW__') return;
+
+      let profiles = loadFirebaseProfiles();
+      const target = profiles.find((p) => p.id === targetId);
+      if (!target) return;
+
+      profiles = profiles.filter((p) => p.id !== targetId);
+      saveFirebaseProfiles(profiles);
+
+      if (localStorage.getItem(STORAGE_KEY_APP_ACTIVE_PROFILE) === targetId) {
+        localStorage.removeItem(STORAGE_KEY_APP_ACTIVE_PROFILE);
+      }
+
+      renderFirebaseProfilesDropdown();
+      if (profiles.length > 0) {
+        populateProfileForm(els.firebaseProfileSelect.value);
+      } else {
+        editingProfileId = null;
+        els.firebaseProfileNameInput.value = '';
+        els.firebaseConfigTextarea.value = '';
+      }
+      await initFirebaseSystem();
+      showToast(`已刪除設定檔「${target.name}」`, 'info');
+    };
 
     // 一鍵複製 Realtime Database 安全規則
     const copyRtdbRulesBtn = document.getElementById('copy-rtdb-rules-btn');
@@ -1266,21 +1505,73 @@
           showToast('請確認設定包含 apiKey、authDomain 與 databaseURL', 'warning');
           return;
         }
-        localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(parsed));
+
+        const customName = els.firebaseProfileNameInput.value.trim();
+        const profileName = customName || `小日子筆記 (${parsed.projectId || '未命名專案'})`;
+        const profiles = loadFirebaseProfiles();
+
+        let savedId = editingProfileId;
+        const existingIndex = savedId ? profiles.findIndex((p) => p.id === savedId) : -1;
+
+        if (existingIndex >= 0) {
+          profiles[existingIndex] = {
+            ...profiles[existingIndex],
+            name: profileName,
+            appTag: APP_SIGNATURE,
+            config: parsed,
+            updatedAt: Date.now()
+          };
+        } else {
+          // 若已有相同 projectId + appId 的設定檔則更新它，否則新增一組
+          const duplicateIdx = profiles.findIndex(
+            (p) => p.config?.projectId === parsed.projectId && p.config?.appId === parsed.appId
+          );
+          if (duplicateIdx >= 0) {
+            savedId = profiles[duplicateIdx].id;
+            profiles[duplicateIdx] = {
+              ...profiles[duplicateIdx],
+              name: profileName,
+              appTag: APP_SIGNATURE,
+              config: parsed,
+              updatedAt: Date.now()
+            };
+          } else {
+            savedId = 'profile-' + Date.now();
+            profiles.push({
+              id: savedId,
+              name: profileName,
+              appTag: APP_SIGNATURE,
+              config: parsed,
+              updatedAt: Date.now()
+            });
+          }
+        }
+
+        saveFirebaseProfiles(profiles);
+        // 將此設定檔綁定為「小日子筆記」啟動時自動載入的專屬 Config
+        localStorage.setItem(STORAGE_KEY_APP_ACTIVE_PROFILE, savedId);
+        // 同步更新舊鍵以維持向後相容
+        localStorage.setItem(STORAGE_KEY_FB_CONFIG_LEGACY, JSON.stringify(parsed));
+
         els.firebaseSetupModal.classList.add('hidden');
         await initFirebaseSystem();
-        showToast('Firebase 設定已儲存並連線成功！', 'success');
+        showToast(`已儲存並綁定「${profileName}」至小日子筆記！`, 'success');
       } catch (err) {
         showToast('JSON 格式解析失敗，請檢查貼上的內容', 'error');
       }
     };
 
     els.firebaseClearConfigBtn.onclick = async () => {
-      localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
+      localStorage.removeItem(STORAGE_KEY_FB_PROFILES);
+      localStorage.removeItem(STORAGE_KEY_FB_CONFIG_LEGACY);
+      localStorage.removeItem(STORAGE_KEY_APP_ACTIVE_PROFILE);
+      editingProfileId = null;
+      els.firebaseProfileNameInput.value = '';
       els.firebaseConfigTextarea.value = '';
+      renderFirebaseProfilesDropdown();
       els.firebaseSetupModal.classList.add('hidden');
       await initFirebaseSystem();
-      showToast('已清除本機儲存的 Firebase 設定', 'info');
+      showToast('已清除本機儲存的全部 Firebase 設定檔', 'info');
     };
 
     // ==========================================
