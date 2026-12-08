@@ -711,11 +711,27 @@
     // 0. 內建 Firebase 設定區 (可直接填寫或透過畫面設定)
     // ==========================================
     const EMBEDDED_FIREBASE_CONFIG = null;
+    // 若您要部署至 GitHub Pages，也可直接將下方註解取消並填入您的設定：
+    /*
+    const EMBEDDED_FIREBASE_CONFIG = {
+	  apiKey: "AIzaSyDkQr1NEZAtXaEHFFWy9o3_7wzNqo9trg4",
+	  authDomain: "mynote-f94fb.firebaseapp.com",
+	  databaseURL: "https://mynote-f94fb-default-rtdb.firebaseio.com",
+	  projectId: "mynote-f94fb",
+	  storageBucket: "mynote-f94fb.firebasestorage.app",
+	  messagingSenderId: "919133916803",
+	  appId: "1:919133916803:web:de75d7275417fcb4bfd5b6",
+	  measurementId: "G-EMTL4R5SDC"
+    };
+    */
+	
+	
 
     const STORAGE_KEY_FB_CONFIG = 'little_days_firebase_config_v1';
     const STORAGE_KEY_DRIVE_TOKEN = 'little_days_drive_token_v1';
     const APP_ID = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'little-days-notepad';
 
+    // 取得目前使用者的 Realtime Database 基礎路徑 (符合標準隔離規範)
     function getUserBasePath(uid) {
       return `artifacts/${APP_ID}/users/${uid}`;
     }
@@ -777,6 +793,7 @@
     // 2. DOM 元素參照
     // ==========================================
     const els = {
+      // 登入閘門與設定
       loginGate: document.getElementById('login-gate'),
       appShell: document.getElementById('app-shell'),
       googleLoginBtn: document.getElementById('google-login-btn'),
@@ -791,6 +808,7 @@
       firebaseClearConfigBtn: document.getElementById('firebase-clear-config-btn'),
       firebaseConfigTextarea: document.getElementById('firebase-config-textarea'),
 
+      // 頂部使用者資訊與登出
       userAvatar: document.getElementById('user-avatar'),
       userAvatarFallback: document.getElementById('user-avatar-fallback'),
       userDisplayName: document.getElementById('user-display-name'),
@@ -798,6 +816,7 @@
       driveStatusBtn: document.getElementById('drive-status-btn'),
       driveBadge: document.getElementById('drive-badge'),
 
+      // 側邊欄與筆記列表
       sidebar: document.getElementById('sidebar'),
       sidebarBackdrop: document.getElementById('sidebar-backdrop'),
       mobileMenuBtn: document.getElementById('mobile-menu-btn'),
@@ -813,6 +832,7 @@
       renameGroupBtn: document.getElementById('rename-group-btn'),
       deleteGroupBtn: document.getElementById('delete-group-btn'),
 
+      // 編輯區
       noteTitleInput: document.getElementById('note-title-input'),
       noteEditor: document.getElementById('note-editor'),
       noteGroupSelect: document.getElementById('note-group-select'),
@@ -823,6 +843,7 @@
       saveDot: document.getElementById('save-dot'),
       saveText: document.getElementById('save-text'),
 
+      // 工具列與尋找取代
       foreColorPicker: document.getElementById('fore-color-picker'),
       hiliteColorPicker: document.getElementById('hilite-color-picker'),
       insertTodoBtn: document.getElementById('insert-todo-btn'),
@@ -838,6 +859,7 @@
       closeFindBtn: document.getElementById('close-find-btn'),
       exportTxtBtn: document.getElementById('export-txt-btn'),
 
+      // Google Drive 上傳
       uploadDriveBtn: document.getElementById('upload-drive-btn'),
       driveFileInput: document.getElementById('drive-file-input'),
       uploadProgressToast: document.getElementById('upload-progress-toast'),
@@ -869,13 +891,16 @@
       return null;
     }
 
+    // 解析使用者貼上的 JSON 或 JS 物件格式設定
     function parseFirebaseConfigInput(rawText) {
       let cleaned = rawText.trim();
       if (!cleaned) return null;
+      // 移除 const firebaseConfig = 與結尾分號
       cleaned = cleaned.replace(/^(const|let|var)\s+\w+\s*=\s*/, '').replace(/;+\s*$/, '');
       try {
         return JSON.parse(cleaned);
       } catch (_) {
+        // 嘗試將未加雙引號的 JS key 轉為標準 JSON
         const jsonified = cleaned
           .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
           .replace(/'/g, '"')
@@ -896,6 +921,7 @@
       }
 
       try {
+        // 若已有舊的 Firebase App 實例先清除
         if (getApps().length > 0) {
           await Promise.all(getApps().map((app) => deleteApp(app)));
         }
@@ -908,6 +934,7 @@
         els.firebaseConfigIndicator.className = 'w-2 h-2 rounded-full bg-mint-500';
         els.firebaseConfigStatusText.textContent = `已連線專案：${config.projectId || 'Firebase Ready'}`;
 
+        // 監聽 Google 登入狀態變化
         onAuthStateChanged(auth, (user) => {
           if (user) {
             handleUserSignedIn(user);
@@ -923,6 +950,7 @@
       }
     }
 
+    // 建立包含 Google Drive 檔案權限的 GoogleAuthProvider
     function createGoogleProvider() {
       const provider = new GoogleAuthProvider();
       provider.addScope('https://www.googleapis.com/auth/drive.file');
@@ -930,6 +958,7 @@
       return provider;
     }
 
+    // 點擊「使用 Google 帳號登入」
     els.googleLoginBtn.onclick = async () => {
       if (!state.firebaseReady || !auth) {
         openFirebaseSetupModal();
@@ -964,10 +993,12 @@
       }
     };
 
+    // 登入成功：切換畫面並訂閱該使用者的 Firebase Realtime Database
     function handleUserSignedIn(user) {
       state.user = user;
       isInitialSeedDone = false;
 
+      // 更新頂部使用者資訊
       els.userDisplayName.textContent = user.displayName || user.email || 'Google 使用者';
       if (user.photoURL) {
         els.userAvatar.src = user.photoURL;
@@ -980,13 +1011,16 @@
       }
       updateDriveBadgeUI();
 
+      // 切換顯示主應用程式
       els.loginGate.classList.add('hidden');
       els.appShell.classList.remove('hidden');
       lucide.createIcons();
 
+      // 訂閱該使用者專屬的 Realtime Database 節點: users/{uid}/groups 與 users/{uid}/notes
       subscribeRealtimeDatabase(user.uid);
     }
 
+    // 登出：清除監聽器並回到登入閘門
     function handleUserSignedOut() {
       if (groupsRef) off(groupsRef);
       if (notesRef) off(notesRef);
@@ -1022,6 +1056,7 @@
       }
     };
 
+    // 即時監聽 Firebase Realtime Database
     function subscribeRealtimeDatabase(uid) {
       const basePath = getUserBasePath(uid);
       groupsRef = ref(rtdb, `${basePath}/groups`);
@@ -1080,6 +1115,7 @@
           state.activeNoteId = getFilteredNotes()[0]?.id || state.notes[0]?.id || null;
         }
         renderNotesList();
+        // 避免使用者正在專心打字時被遠端快照覆蓋游標位置
         if (document.activeElement !== els.noteEditor && document.activeElement !== els.noteTitleInput) {
           loadActiveNoteIntoEditor();
         }
@@ -1089,6 +1125,7 @@
       });
     }
 
+    // 統一處理 Realtime Database PERMISSION_DENIED 權限不足提示
     let hasShownPermissionModal = false;
     function handleDatabasePermissionError(err, actionLabel) {
       const msg = String(err?.message || err || '');
@@ -1155,12 +1192,14 @@
       }
     }
 
+    // Firebase 設定 Modal 事件
     function openFirebaseSetupModal() {
       const currentConfig = getStoredFirebaseConfig();
       els.firebaseConfigTextarea.value = currentConfig ? JSON.stringify(currentConfig, null, 2) : '';
       els.firebaseSetupModal.classList.remove('hidden');
     }
 
+    // 一鍵複製 Realtime Database 安全規則
     const copyRtdbRulesBtn = document.getElementById('copy-rtdb-rules-btn');
     if (copyRtdbRulesBtn) {
       copyRtdbRulesBtn.onclick = () => {
@@ -1240,6 +1279,7 @@
 
       els.groupsList.innerHTML = html;
 
+      // 綁定群組切換事件
       els.groupsList.querySelectorAll('.group-tab-btn').forEach((btn) => {
         btn.onclick = () => {
           state.activeGroupId = btn.dataset.groupId;
@@ -1604,6 +1644,7 @@
       saveTimer = null;
       let note = getActiveNote();
 
+      // 若目前無選取筆記但使用者開始輸入，自動建立一篇新筆記
       if (!note) {
         const defaultGrp =
           state.activeGroupId !== 'ALL' ? state.activeGroupId : state.groups[0]?.id || 'grp-life';
@@ -1619,6 +1660,7 @@
         state.activeNoteId = note.id;
       }
 
+      // 儲存前移除暫時性的尋找高亮標籤
       const cleanClone = els.noteEditor.cloneNode(true);
       cleanClone.querySelectorAll('mark.find-highlight').forEach((mark) => {
         mark.replaceWith(document.createTextNode(mark.textContent));
@@ -1740,7 +1782,7 @@
         }
       }
 
-      const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+      const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`(${escapedKeyword})`, 'gi');
 
       textNodes.forEach((textNode) => {
@@ -1824,6 +1866,7 @@
       showToast(`已全部取代 ${count} 處文字`, 'success');
     };
 
+    // 全域快捷鍵 Ctrl + F 開啟尋找取代
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         if (!els.appShell.classList.contains('hidden')) {
@@ -1851,37 +1894,27 @@
       container.querySelectorAll('.todo-item').forEach((item) => {
         const checked = item.querySelector('input[type="checkbox"]')?.checked;
         const text = item.querySelector('.todo-text')?.textContent || '';
-        item.replaceWith(document.createTextNode(`${checked ? '[x]' : '[ ]'} ${text}
-`));
+        item.replaceWith(document.createTextNode(`${checked ? '[x]' : '[ ]'} ${text}\n`));
       });
 
-      container.querySelectorAll('br').forEach((br) => br.replaceWith('
-'));
+      container.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
       container.querySelectorAll('p, div, h1, h2, h3, li, blockquote').forEach((el) => {
-        el.append('
-');
+        el.append('\n');
       });
 
-      return (container.textContent || '').replace(/
-{3,}/g, '
-
-').trim();
+      return (container.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
     }
 
     els.exportTxtBtn.onclick = () => {
       const title = els.noteTitleInput.value.trim() || '未命名小日子筆記';
       const bodyText = htmlToPlainText(els.noteEditor.innerHTML);
       const grp = state.groups.find((g) => g.id === els.noteGroupSelect.value);
-      const fullText = `${title}
-群組：${grp ? grp.name : '未分類'} | 匯出時間：${new Date().toLocaleString('zh-TW')}
-${'='.repeat(36)}
-
-${bodyText}`;
+      const fullText = `${title}\n群組：${grp ? grp.name : '未分類'} | 匯出時間：${new Date().toLocaleString('zh-TW')}\n${'='.repeat(36)}\n\n${bodyText}`;
 
       const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const safeFileName = title.replace(/[\/:*?"<>|]/g, '_');
+      const safeFileName = title.replace(/[\\/:*?"<>|]/g, '_');
       a.href = url;
       a.download = `${safeFileName}.txt`;
       document.body.appendChild(a);
@@ -1972,6 +2005,7 @@ ${bodyText}`;
       }
     }
 
+    // 重新透過 Google 彈窗取得最新的 Drive Access Token
     async function refreshGoogleDriveToken() {
       if (!auth || !auth.currentUser) return null;
       try {
@@ -1991,20 +2025,6 @@ ${bodyText}`;
         }
       }
       return null;
-    }
-
-    async function makeFileViewableByLink(fileId, accessToken) {
-      await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          role: 'reader',
-          type: 'anyone'
-        })
-      }).catch(() => {});
     }
 
     els.driveStatusBtn.onclick = async () => {
@@ -2041,6 +2061,7 @@ ${bodyText}`;
         try {
           folderId = await getOrCreateNotepadFolder(token);
         } catch (err) {
+          // 若 Token 過期 (401)，自動刷新憑證後重試一次
           if (err.message.includes('401')) {
             token = await refreshGoogleDriveToken();
             if (!token) throw new Error('無法取得有效的 Google Drive 授權');
@@ -2052,40 +2073,16 @@ ${bodyText}`;
 
         els.uploadToastSub.textContent = '正在傳送檔案至 Notepad 資料夾...';
         const uploadedFile = await uploadFileToDriveFolder(file, folderId, token);
-        await makeFileViewableByLink(uploadedFile.id, token);
 
-        const viewUrl = uploadedFile.webViewLink || `https://drive.google.com/file/d/${uploadedFile.id}/view`;
-        const downloadUrl = uploadedFile.webContentLink || `https://drive.google.com/uc?export=download&id=${uploadedFile.id}`;
-        const previewImgUrl = `https://drive.google.com/thumbnail?id=${uploadedFile.id}&sz=w1200`;
-
+        // 在筆記中插入圖片或附件連結卡片
         els.noteEditor.focus();
         if (file.type.startsWith('image/')) {
-          const imgHtml = `
-            <div class="my-3 p-3 rounded-2xl bg-mint-50/60 border border-mint-200" contenteditable="false">
-              <img src="${previewImgUrl}" alt="${escapeHtml(file.name)}" class="max-w-full rounded-xl mb-2" onerror="this.style.display='none';" />
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-medium text-gray-700 truncate">🖼️ ${escapeHtml(file.name)} <span class="text-gray-400">(/Notepad)</span></span>
-                <span class="flex items-center gap-3 shrink-0">
-                  <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="text-mint-700 underline font-medium">開啟檢視</a>
-                  <a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(file.name)}" class="text-leaf-600 underline font-semibold">下載檔案</a>
-                </span>
-              </div>
-            </div>
-            <p><br></p>
-          `;
+          const imgUrl = `https://drive.google.com/uc?export=view&id=${uploadedFile.id}`;
+          const imgHtml = `<p><img src="${imgUrl}" alt="${escapeHtml(file.name)}" /><br><span class="text-xs text-gray-400">📎 已儲存至 Google Drive / Notepad：${escapeHtml(file.name)}</span></p><p><br></p>`;
           document.execCommand('insertHTML', false, imgHtml);
         } else {
-          const fileHtml = `
-            <div class="my-2 px-3.5 py-2.5 rounded-xl bg-mint-50 border border-mint-200 flex flex-wrap items-center justify-between gap-2 text-xs" contenteditable="false">
-              <span class="font-medium text-mint-800 truncate">📎 ${escapeHtml(file.name)} <span class="text-gray-400 font-normal">(Google Drive / Notepad)</span></span>
-              <span class="flex items-center gap-3 shrink-0">
-                <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="text-mint-700 underline font-medium">前往 Drive</a>
-                <a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(file.name)}" class="px-2.5 py-1 rounded-lg bg-mint-500 text-white no-underline font-semibold hover:bg-mint-600">下載附件</a>
-              </span>
-            </div>
-            <p><br></p>
-          `;
-          document.execCommand('insertHTML', false, fileHtml);
+          const linkHtml = `<p><a href="${uploadedFile.webViewLink}" target="_blank" rel="noopener" class="drive-attachment-card" contenteditable="false">📄 <span>${escapeHtml(file.name)}</span> <small>(Google Drive / Notepad)</small></a></p><p><br></p>`;
+          document.execCommand('insertHTML', false, linkHtml);
         }
 
         triggerAutoSave();
@@ -2098,6 +2095,7 @@ ${bodyText}`;
       }
     };
 
+    // 檢查或建立根目錄下的 "Notepad" 資料夾
     async function getOrCreateNotepadFolder(accessToken) {
       if (state.driveFolderId) return state.driveFolderId;
 
@@ -2106,11 +2104,7 @@ ${bodyText}`;
         headers: { Authorization: `Bearer ${accessToken}` }
       });
 
-      if (!searchRes.ok) {
-        const errData = await searchRes.json().catch(() => ({}));
-        const detail = errData?.error?.message || searchRes.status;
-        throw new Error(`查詢目錄失敗 (${searchRes.status})：${detail}`);
-      }
+      if (!searchRes.ok) throw new Error(`查詢目錄失敗 (${searchRes.status})`);
       const searchData = await searchRes.json();
 
       if (searchData.files && searchData.files.length > 0) {
@@ -2118,6 +2112,7 @@ ${bodyText}`;
         return state.driveFolderId;
       }
 
+      // 若不存在則建立 Notepad 目錄
       const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
         method: 'POST',
         headers: {
@@ -2137,6 +2132,7 @@ ${bodyText}`;
       return state.driveFolderId;
     }
 
+    // 使用 Multipart 上傳檔案至指定資料夾
     async function uploadFileToDriveFolder(file, folderId, accessToken) {
       const metadata = {
         name: file.name,
@@ -2194,6 +2190,7 @@ ${bodyText}`;
       return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
+    // 啟動應用程式與 Firebase 驗證系統
     lucide.createIcons();
     initFirebaseSystem();
   </script>
